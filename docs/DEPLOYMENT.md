@@ -171,7 +171,7 @@ Run `php artisan app:create-manager` in an interactive terminal. The prompts are
 5. `Password` — hidden terminal input
 6. `Confirm password` — hidden terminal input
 
-Choose the username and password yourself in a private terminal. Use at least 12 characters and no more than 72 UTF-8 bytes; Hebrew characters occupy multiple bytes. The command refuses an insecure visible-input fallback. Password validation matches account creation and requires confirmation. On success it prints the chosen username, `Role: manager`, and `Login URL:` derived from `APP_URL`; it never prints the password. Open that URL, sign in with the credentials you chose, and use account administration to create a worker or another manager.
+Choose the username and password yourself in a private terminal. Use 8–20 characters for a newly chosen password. The command refuses an insecure visible-input fallback. Password validation matches account creation and requires confirmation. On success it prints the chosen username, `Role: manager`, and `Login URL:` derived from `APP_URL`; it never prints the password. Open that URL, sign in with the credentials you chose, and use account administration to create a worker or another manager.
 
 Repeat setup detects an existing manager before asking questions. It neither creates a duplicate nor resets a password, including when an existing manager is inactive. Recovery of manually damaged administrator data requires a deliberate administrative procedure; rerunning bootstrap is not a password-reset workflow.
 

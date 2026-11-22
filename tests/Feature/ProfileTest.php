@@ -20,7 +20,7 @@ class ProfileTest extends TestCase
 
     private const CURRENT_PASSWORD = 'Current-test-password-93';
 
-    private const NEW_PASSWORD = 'Newly-chosen-test-password-84';
+    private const NEW_PASSWORD = 'New-chosen-pass-84';
 
     protected function setUp(): void
     {

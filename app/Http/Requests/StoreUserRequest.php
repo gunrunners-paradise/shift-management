@@ -34,7 +34,8 @@ class StoreUserRequest extends FormRequest
             'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now()->toDateString()],
             'role' => ['required', Rule::in(['worker', 'manager'])],
             'password' => [
-                'required', 'string', Password::min(12), 'max:72', 'confirmed',
+                'required', 'string', Password::min(config('passwords.min_length')),
+                'max:'.config('passwords.max_length'), 'confirmed',
                 new PasswordByteLimit,
             ],
         ];

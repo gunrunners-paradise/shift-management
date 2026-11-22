@@ -1,5 +1,7 @@
 # Account signup and manager approval — 2026-11-03
 
+Password limits were updated on 2026-11-22: newly chosen passwords use 8–20 characters. Existing pending requests retain their original stored credentials. See [the password policy follow-up](PASSWORD-LENGTH-POLICY.md).
+
 This guide records the user-approved signup feature, how applicants and managers use it, its implementation and verification. The user authorized implementation on 2026-11-03 after confirming the policies below. It is a follow-up to the delivered stages, not permission to mark Stage 7 or office deployment accepted. Real registration remains closed during development; synthetic tests do not authorize real account creation.
 
 ## Contents
@@ -24,7 +26,7 @@ This guide records the user-approved signup feature, how applicants and managers
 | Independent settings | Persistent worker and manager switches are both **disabled by default**. An active manager can enable/disable either without changing the other. |
 | Closed registration | Both viewing and submitting show **ההרשמה סגורה כעת** with HTTP 403. This includes submitting a form opened before closure. No new pending row is accepted after closure commits. |
 | Fields | First name, last name, username, gender, password and confirmation are required. Birthday is optional; when supplied, it must pass existing date validation and cannot be in the future. |
-| Passwords | Clearly show **הסיסמה חייבת להכיל לפחות 12 תווים.** Enforce 12 characters minimum, 72 UTF-8 bytes maximum and matching confirmation. Preserve literal whitespace, hash once immediately and never retain/display plaintext after submission. |
+| Passwords | Clearly show **הסיסמה חייבת להכיל בין 8 ל-20 תווים.** Enforce 8–20 characters for newly chosen passwords and matching confirmation. Preserve literal whitespace, hash once immediately and never retain/display plaintext after submission. |
 | Username identity | Apply existing trim/lowercase normalization and account validation. A username cannot duplicate any pending request across either role or any retained active/inactive account. Matching full names are allowed when usernames differ. |
 | Pending state | Store pending requests separately from `users`. No login, worker privileges, receipts, roster/birthday visibility or CSV row exists until approval. |
 | Waiting page | Successful submission redirects to a separate page with the approved waiting/contact-management message. It does not sign the applicant in or imply approval. |
@@ -51,7 +53,7 @@ The visible interface is Hebrew. Names, comments and technical documentation rem
 | Role in form explanation | **בקשה לחשבון עובד/ת** or **בקשה לחשבון מנהל/ת** |
 | Fields | **שם פרטי**, **שם משפחה**, **שם משתמש**, **מגדר**, **תאריך לידה (לא חובה)**, **סיסמה**, **אימות סיסמה** |
 | Gender choices | **אישה**, **גבר**, **אחר / לא צוין** |
-| Password help | **הסיסמה חייבת להכיל לפחות 12 תווים.** |
+| Password help | **הסיסמה חייבת להכיל בין 8 ל-20 תווים.** |
 | Submit | **שליחת בקשה** |
 | Closed page | **ההרשמה סגורה כעת** |
 | Submission confirmation | **הבקשה נשלחה וממתינה לאישור. צרו קשר עם המנהל/ת לאישור חשבון המשתמש שלכם.** |
@@ -102,7 +104,7 @@ Backups must retain both new tables as well as all existing tables and the origi
 1. Obtain the correct address directly from management and open it in a guest browser. The site provides no signup links. Use the installation's base address plus `/signup/worker` or `/signup/manager` as instructed; the pages are separate and have no cross-link.
 2. If **ההרשמה סגורה כעת** appears, contact management. A saved or previously opened form cannot bypass closure.
 3. Enter first name, last name, username and gender. Birthday can be left blank and filled in later through your own profile. Usernames follow the existing login rules: 3–60 lowercase English letters/digits, dots, underscores or hyphens, beginning with a letter or digit. Uppercase/outer whitespace is normalized.
-4. Enter the same password twice. It needs at least **12 characters** and no more than **72 UTF-8 bytes**; Hebrew characters use more than one byte. No current password is required. The role is determined by the page and cannot be selected in the form.
+4. Enter the same password twice. It needs **8–20 characters**. No current password is required. The role is determined by the page and cannot be selected in the form.
 5. Choose **שליחת בקשה**. Correct validation errors and resubmit if needed. Password fields remain blank after errors and must be entered again.
 6. Successful submission opens the waiting page: **הבקשה נשלחה וממתינה לאישור. צרו קשר עם המנהל/ת לאישור חשבון המשתמש שלכם.** Contact management. You cannot sign in while pending.
 7. After the manager tells you approval is complete, use the normal login page with your chosen username/password. Workers reach the calendar; managers reach administration. Password changes remain optional through your own profile.
@@ -239,7 +241,7 @@ The new migration is applied only on the local development installation. Raspber
 Perform these steps on a disposable review installation with synthetic applicants. Do not enable live registration or approve unfamiliar real users merely to exercise the feature.
 
 1. Apply migrations and confirm both settings start closed. Visit each path directly as a guest and see the friendly closed page. Check login, menus, dashboard, submitted/closed pages and the two forms: no hyperlink should lead to either signup form.
-2. Open only worker signup as manager. Confirm the other page remains closed, the worker page uses the login style without any SVG, and the 12-character password help is visible. Test keyboard access, password reveal and mobile widths. Birthday is optional; malformed/future supplied dates fail validation.
+2. Open only worker signup as manager. Confirm the other page remains closed, the worker page uses the login style without any SVG, and the 8–20 character password help is visible. Test keyboard access, password reveal and mobile widths. Birthday is optional; malformed/future supplied dates fail validation.
 3. Submit a worker and a manager through their respective open forms. Confirm normalized usernames, separate waiting page, fixed roles and no login before approval. Matching full names with different usernames pass; pending/existing/inactive username duplicates and tampered role/activation input fail safely. Errors never repopulate a password.
 4. Open a form, close that role's registration in another window and submit the stale form. No pending row should be created. Existing requests remain available for review, and reloading/restarting preserves each independent switch.
 5. With more than ten synthetic requests, verify combined oldest-first pagination and that all-role action controls are above the list. Review **אישור כל הבקשות** from page 2: counts must include all pages and separate workers/managers, with full manager-permission text and no extra checkbox. Submit a later request after preview and confirm it stays pending after processing the earlier cohort.

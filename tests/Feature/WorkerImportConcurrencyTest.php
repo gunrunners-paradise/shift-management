@@ -73,7 +73,7 @@ class WorkerImportConcurrencyTest extends TestCase
         $originalManager = $manager->fresh()->getRawOriginal();
         $importAttributes = $this->workerAttributes();
         $managerAttributes = array_replace($importAttributes, [
-            'role' => 'manager', 'password' => 'Manager-chosen-test-password-84',
+            'role' => 'manager', 'password' => 'Manager-pass-84',
         ]);
         $operations = [
             'import' => function () use ($importAttributes): string {
@@ -134,7 +134,7 @@ class WorkerImportConcurrencyTest extends TestCase
         return [
             'username' => 'same.worker', 'first_name' => 'דוד', 'last_name' => 'כהן',
             'gender' => 'male', 'birth_date' => null, 'role' => 'worker',
-            'password' => 'Imported-test-password-93',
+            'password' => 'Imported-pass-93',
         ];
     }
 

@@ -41,7 +41,7 @@ class WorkerImportTest extends TestCase
         $first = $this->workerAttributes();
         $second = $this->workerAttributes([
             'username' => 'sarah.levi', 'first_name' => 'שרה', 'last_name' => 'לוי',
-            'gender' => 'female', 'birth_date' => '1998-07-25', 'password' => 'Sarah-test-password-84',
+            'gender' => 'female', 'birth_date' => '1998-07-25', 'password' => 'Sarah-pass-84',
         ]);
         $path = $this->writeCsv([$first, $second]);
 
@@ -102,7 +102,7 @@ class WorkerImportTest extends TestCase
 
     public function test_bom_windows_line_endings_quoted_commas_and_blank_lines_are_supported(): void
     {
-        $password = '  Chosen,"test"-password-93  ';
+        $password = '  CSV,"pass"-93  ';
         $attributes = $this->workerAttributes([
             'username' => '  DAVID.COHEN  ',
             'first_name' => 'דוד, אור', 'last_name' => 'כהן "לוי"', 'password' => $password,
@@ -227,7 +227,7 @@ class WorkerImportTest extends TestCase
             'wrong birthday format' => ['birth_date', '12/04/1995'],
             'future birthday' => ['birth_date', '2999-01-01'],
             'missing password' => ['password', ''],
-            'eleven character password' => ['password', 'short-12345'],
+            'seven character password' => ['password', 'short12'],
             'password over character limit' => ['password', str_repeat('x', 73)],
             'password over bcrypt byte limit' => ['password', str_repeat('א', 37)],
             'password containing a NUL byte' => ['password', "Synthetic-password\0suffix"],
@@ -547,7 +547,7 @@ class WorkerImportTest extends TestCase
 
     public function test_unexpected_exception_details_never_expose_passwords_in_output_or_logs(): void
     {
-        $password = 'Never-reveal-this-test-password-93';
+        $password = 'Private-pass-93';
         $path = $this->writeCsv([$this->workerAttributes(['password' => $password])]);
         $dispatcher = User::getEventDispatcher();
         $originalLogger = Log::getFacadeRoot();
@@ -573,24 +573,17 @@ class WorkerImportTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_hash_looking_password_is_hashed_as_literal_input_and_can_be_used_to_sign_in(): void
+    public function test_a_hash_submitted_as_a_password_is_rejected_by_the_new_length_limit(): void
     {
         $hash = Hash::make('Original-test-password-93');
         $path = $this->writeCsv([$this->workerAttributes(['password' => $hash])]);
 
         [$status, $output] = $this->runImport($path);
 
-        $this->assertSame(0, $status, $output);
+        $this->assertNotSame(0, $status, $output);
         $this->assertStringNotContainsString($hash, $output);
-        $worker = User::query()->sole();
-        $this->assertNotSame($hash, $worker->password);
-        $this->assertTrue(Hash::check($hash, $worker->password));
-        $this->assertFalse(Hash::check('Original-test-password-93', $worker->password));
-
-        $this->post(route('login.store'), [
-            'username' => $worker->username, 'password' => $hash,
-        ])->assertRedirect(route('worker.home'));
-        $this->assertAuthenticatedAs($worker);
+        $this->assertStringContainsString('Row 2', $output);
+        $this->assertDatabaseCount('users', 0);
     }
 
     /** Every test varies only the attributes relevant to its own scenario. */
@@ -598,7 +591,7 @@ class WorkerImportTest extends TestCase
     {
         return array_replace([
             'username' => 'david.cohen', 'first_name' => 'דוד', 'last_name' => 'כהן',
-            'gender' => 'male', 'birth_date' => '1995-04-12', 'password' => 'David-test-password-93',
+            'gender' => 'male', 'birth_date' => '1995-04-12', 'password' => 'David-pass-93',
         ], $overrides);
     }
 

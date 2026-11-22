@@ -32,8 +32,8 @@
             </x-field>
 
             <x-field name="birth_date" label="תאריך לידה (לא חובה)" type="date" :value="old('birth_date')" :max="now(config('app.timezone'))->toDateString()" autocomplete="bday" />
-            <x-field name="password" label="סיסמה" type="password" minlength="12" maxlength="72" autocomplete="new-password" hint="הסיסמה חייבת להכיל לפחות 12 תווים. עד 72 בתים; אות בעברית תופסת יותר מבית אחד." required />
-            <x-field name="password_confirmation" label="אימות סיסמה" type="password" minlength="12" maxlength="72" autocomplete="new-password" required />
+            <x-field name="password" label="סיסמה" type="password" :minlength="config('passwords.min_length')" :maxlength="config('passwords.max_length')" autocomplete="new-password" :hint="'הסיסמה חייבת להכיל בין '.config('passwords.min_length').' ל-'.config('passwords.max_length').' תווים.'" required />
+            <x-field name="password_confirmation" label="אימות סיסמה" type="password" :minlength="config('passwords.min_length')" :maxlength="config('passwords.max_length')" autocomplete="new-password" required />
             <x-button class="login-submit">שליחת בקשה</x-button>
         </form>
     </section>

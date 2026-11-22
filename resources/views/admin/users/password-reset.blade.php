@@ -32,8 +32,8 @@
         @endif
 
         <div class="field-row">
-            <x-field :id="'account-password-'.$account->id" name="password" label="סיסמה חדשה" type="password" error-bag="passwordReset" :show-errors="$isFailedPasswordForm" minlength="12" maxlength="72" autocomplete="new-password" hint="לפחות 12 תווים, עד 72 בתים. אות בעברית תופסת יותר מבית אחד." required />
-            <x-field :id="'account-password-confirmation-'.$account->id" name="password_confirmation" label="אימות סיסמה" type="password" error-bag="passwordReset" :show-errors="$isFailedPasswordForm" minlength="12" maxlength="72" autocomplete="new-password" required />
+            <x-field :id="'account-password-'.$account->id" name="password" label="סיסמה חדשה" type="password" error-bag="passwordReset" :show-errors="$isFailedPasswordForm" :minlength="config('passwords.min_length')" :maxlength="config('passwords.max_length')" autocomplete="new-password" :hint="'הסיסמה חייבת להכיל בין '.config('passwords.min_length').' ל-'.config('passwords.max_length').' תווים.'" required />
+            <x-field :id="'account-password-confirmation-'.$account->id" name="password_confirmation" label="אימות סיסמה" type="password" error-bag="passwordReset" :show-errors="$isFailedPasswordForm" :minlength="config('passwords.min_length')" :maxlength="config('passwords.max_length')" autocomplete="new-password" required />
         </div>
 
         <x-button class="button--small">שמירת סיסמה</x-button>

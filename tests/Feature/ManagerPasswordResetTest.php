@@ -30,7 +30,7 @@ class ManagerPasswordResetTest extends TestCase
 
     private const OLD_PASSWORD = 'Previous-test-password-93';
 
-    private const NEW_PASSWORD = 'Replacement-test-password-84';
+    private const NEW_PASSWORD = 'Replacement-pass-84';
 
     protected function setUp(): void
     {
@@ -101,7 +101,7 @@ class ManagerPasswordResetTest extends TestCase
         $this->get(route($destination))->assertOk();
         $this->get(route('profile.edit'))->assertOk();
 
-        $chosenPassword = 'Personally-chosen-password-75';
+        $chosenPassword = 'Personal-pass-75';
         $this->put(route('profile.password.update'), [
             'current_password' => self::NEW_PASSWORD, 'password' => $chosenPassword,
             'password_confirmation' => $chosenPassword,
@@ -286,7 +286,7 @@ class ManagerPasswordResetTest extends TestCase
         return [
             'missing password' => [null, null],
             'empty password' => ['', ''],
-            'eleven characters' => ['12345678901', '12345678901'],
+            'seven characters' => ['1234567', '1234567'],
             'more than seventy-two ASCII bytes' => [str_repeat('x', 73), str_repeat('x', 73)],
             'thirty-seven Hebrew characters exceed seventy-two bytes' => [str_repeat('א', 37), str_repeat('א', 37)],
             'different confirmation' => [self::NEW_PASSWORD, 'Another-test-password-75'],
@@ -311,10 +311,10 @@ class ManagerPasswordResetTest extends TestCase
     public static function validPasswordBoundaries(): array
     {
         return [
-            'exactly twelve characters' => ['123456789012'],
-            'exactly seventy-two ASCII bytes' => [str_repeat('x', 72)],
-            'exactly seventy-two Hebrew bytes' => [str_repeat('א', 36)],
-            'leading and trailing whitespace is literal' => ['  Literal-password-84  '],
+            'exactly eight characters' => ['12345678'],
+            'exactly twenty ASCII characters' => [str_repeat('x', 20)],
+            'exactly twenty Hebrew characters' => [str_repeat('א', 20)],
+            'leading and trailing whitespace is literal' => ['  Literal-pass-84  '],
         ];
     }
 
@@ -351,18 +351,17 @@ class ManagerPasswordResetTest extends TestCase
         ];
     }
 
-    public function test_a_password_that_looks_like_a_bcrypt_hash_is_treated_as_literal_plaintext(): void
+    public function test_a_submitted_bcrypt_hash_exceeds_the_new_limit_and_cannot_replace_the_password(): void
     {
         $manager = User::factory()->manager()->create();
         $target = User::factory()->create();
+        $originalHash = $target->password;
         $literalPassword = Hash::make('Synthetic-source-password-93');
 
         $this->actingAs($manager)->patch(route('admin.users.password.update', $target), $this->passwordInput($target, $literalPassword))
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasErrors('password', null, 'passwordReset');
 
-        $this->assertNotSame($literalPassword, $target->fresh()->password);
-        $this->assertTrue(Hash::check($literalPassword, $target->fresh()->password));
-        $this->assertFalse(Hash::check('Synthetic-source-password-93', $target->fresh()->password));
+        $this->assertSame($originalHash, $target->fresh()->password);
     }
 
     public function test_a_guest_cannot_change_an_accounts_password(): void
@@ -522,7 +521,7 @@ class ManagerPasswordResetTest extends TestCase
         $manager = User::factory()->manager()->create(['password' => self::OLD_PASSWORD]);
         $target = User::factory()->create();
         $other = User::factory()->create();
-        $invalidPassword = 'too-short';
+        $invalidPassword = 'short12';
         $this->startManagerBrowser($manager);
         $this->get(route('admin.users.index'))->assertOk();
         $this->from(route('admin.users.index'))->patch(route('admin.users.password.update', $target), [

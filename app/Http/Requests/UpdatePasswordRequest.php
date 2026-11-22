@@ -21,7 +21,8 @@ class UpdatePasswordRequest extends FormRequest
             // lock, so two password changes cannot reuse a stale password.
             'current_password' => ['required', 'string', 'max:72', new PasswordByteLimit],
             'password' => [
-                'required', 'string', Password::min(12), 'max:72', 'confirmed',
+                'required', 'string', Password::min(config('passwords.min_length')),
+                'max:'.config('passwords.max_length'), 'confirmed',
                 new PasswordByteLimit,
             ],
             'username' => ['prohibited'],

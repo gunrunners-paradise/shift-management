@@ -22,7 +22,7 @@ class SignupConcurrencyTest extends TestCase
     // Each fork needs committed fixtures visible to its independent connection.
     use DatabaseMigrations;
 
-    private const PASSWORD = 'Applicant-chosen-password-93';
+    private const PASSWORD = 'Applicant-pass-93';
 
     protected function setUp(): void
     {
@@ -163,7 +163,7 @@ class SignupConcurrencyTest extends TestCase
         $pending = $this->pendingRequest('same.account', 'manager');
         $review = app(SignupService::class)->review($manager, 'approve');
         $manualAttributes = array_replace($this->applicantAttributes($pending->username), [
-            'role' => 'worker', 'password' => 'Manually-created-password-84',
+            'role' => 'worker', 'password' => 'Manual-pass-84',
         ]);
         $operations = [
             'approve' => function () use ($manager, $review): string {
@@ -205,7 +205,7 @@ class SignupConcurrencyTest extends TestCase
         $pending = $this->pendingRequest('import.or.approve', 'manager');
         $review = app(SignupService::class)->review($manager, 'approve');
         $importAttributes = array_replace($this->applicantAttributes($pending->username), [
-            'role' => 'worker', 'password' => 'Imported-worker-password-84',
+            'role' => 'worker', 'password' => 'Imported-pass-84',
         ]);
         $operations = [
             'approve' => function () use ($manager, $review): string {

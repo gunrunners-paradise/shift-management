@@ -39,10 +39,10 @@ class SecurityAuditRegressionTest extends TestCase
         $originalHash = $user->password;
         $attributes = [
             'current_password' => self::PASSWORD,
-            'password' => 'Synthetic-replacement-password-84',
-            'password_confirmation' => 'Synthetic-replacement-password-84',
+            'password' => 'New-pass-84',
+            'password_confirmation' => 'New-pass-84',
         ];
-        $attributes[$field] .= "\0ignored-suffix";
+        $attributes[$field] .= "\0x";
 
         if ($field === 'password') {
             $attributes['password_confirmation'] = $attributes['password'];
@@ -67,7 +67,7 @@ class SecurityAuditRegressionTest extends TestCase
     public function test_manager_account_creation_rejects_nul_passwords_without_creating_an_account(string $role): void
     {
         $manager = User::factory()->manager()->create();
-        $password = "Synthetic-new-password\0suffix";
+        $password = "New-password\0suffix";
 
         $this->actingAs($manager)->post(route('admin.users.store'), [
             'username' => 'audit.new.account', 'first_name' => 'בדיקה', 'last_name' => 'חשבון',

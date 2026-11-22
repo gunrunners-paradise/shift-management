@@ -1,5 +1,7 @@
 # Local security audit — 2026-11-22
 
+The subsequent [password length follow-up](PASSWORD-LENGTH-POLICY.md) changes newly chosen passwords to 8–20 characters while preserving existing credentials. The audit results below describe the preceding policy and verification.
+
 The owner authorized downloading security tools, testing the existing application and fixing confirmed security problems while preserving its functionality. This is a security follow-up to Stage 7, delivered for review. It does not approve the office pilot or complete Raspberry Pi verification.
 
 ## Results

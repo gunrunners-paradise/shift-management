@@ -28,8 +28,8 @@ class ProfileConcurrencyTest extends TestCase
     public function test_two_simultaneous_password_changes_cannot_both_reuse_the_old_current_password(): void
     {
         $currentPassword = 'Current-test-password-93';
-        $firstPassword = 'First-new-test-password-84';
-        $secondPassword = 'Second-new-test-password-75';
+        $firstPassword = 'First-new-pass-84';
+        $secondPassword = 'Second-new-pass-75';
         $user = User::factory()->create(['password' => $currentPassword]);
 
         $results = ConcurrentProcesses::run([

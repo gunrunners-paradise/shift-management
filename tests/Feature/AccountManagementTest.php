@@ -263,8 +263,8 @@ class AccountManagementTest extends TestCase
             'gender' => 'female',
             'birth_date' => '2000-03-12',
             'role' => 'worker',
-            'password' => 'Chosen-test-password-93',
-            'password_confirmation' => 'Chosen-test-password-93',
+            'password' => 'Chosen-pass-93',
+            'password_confirmation' => 'Chosen-pass-93',
         ], $overrides);
     }
 

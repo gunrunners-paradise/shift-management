@@ -90,8 +90,8 @@
                         <x-field name="current_password" label="סיסמה נוכחית" type="password" maxlength="72" autocomplete="current-password" required />
 
                         <div class="field-row">
-                            <x-field name="password" label="סיסמה חדשה" type="password" minlength="12" maxlength="72" autocomplete="new-password" hint="לפחות 12 תווים, עד 72 בתים. אות בעברית תופסת יותר מבית אחד." required />
-                            <x-field name="password_confirmation" label="אימות סיסמה חדשה" type="password" minlength="12" maxlength="72" autocomplete="new-password" required />
+                            <x-field name="password" label="סיסמה חדשה" type="password" :minlength="config('passwords.min_length')" :maxlength="config('passwords.max_length')" autocomplete="new-password" :hint="'הסיסמה חייבת להכיל בין '.config('passwords.min_length').' ל-'.config('passwords.max_length').' תווים.'" required />
+                            <x-field name="password_confirmation" label="אימות סיסמה חדשה" type="password" :minlength="config('passwords.min_length')" :maxlength="config('passwords.max_length')" autocomplete="new-password" required />
                         </div>
 
                         <x-button>עדכון סיסמה</x-button>

@@ -23,7 +23,7 @@ class Stage7WorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PASSWORD = 'Workflow-test-password-93';
+    private const PASSWORD = 'Workflow-pass-93';
 
     protected function setUp(): void
     {
@@ -220,7 +220,7 @@ class Stage7WorkflowTest extends TestCase
                 $this->assertSame('Updated', $actor->fresh()->first_name);
                 break;
             case 'password':
-                $this->assertTrue(Hash::check('New-workflow-password-94', $actor->fresh()->password));
+                $this->assertTrue(Hash::check('New-workflow-pass-94', $actor->fresh()->password));
                 break;
         }
     }
@@ -259,7 +259,7 @@ class Stage7WorkflowTest extends TestCase
                 ]);
                 break;
             case 'password':
-                app(ProfileService::class)->changePassword($actor, self::PASSWORD, 'New-workflow-password-94', 'workflow-current-session');
+                app(ProfileService::class)->changePassword($actor, self::PASSWORD, 'New-workflow-pass-94', 'workflow-current-session');
                 break;
         }
     }

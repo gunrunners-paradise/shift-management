@@ -38,7 +38,7 @@ The five required columns are `username`, `first_name`, `last_name`, `gender` an
 | `last_name` | Required; up to 60 characters. Hebrew and English names are supported. Follow the existing account-input whitespace handling. |
 | `gender` | Required; exactly `female`, `male` or `other`, matching the current application choices. |
 | `birth_date` | Optional column and optional cell. Blank/missing values become SQL `NULL`. Provided values must be real dates in canonical `YYYY-MM-DD` format and no later than actual today in `Asia/Jerusalem`, using the existing application rules. Workers can add or update this later through their profile. |
-| `password` | Required; use the existing account password rules: at least 12 characters and at most 72 UTF-8 bytes. Preserve password content; do not trim, generate or overwrite it. The CSV has no confirmation column. |
+| `password` | Required; use the existing account password rules: 8–20 characters for newly chosen passwords. Preserve password content; do not trim, generate or overwrite it. The CSV has no confirmation column. |
 
 The confirmed format **has no `role` column**. The importer assigns `worker` itself, so the CSV cannot create managers or grant additional permissions. It also sets `is_active=true` itself; no activation column is accepted. These rules supersede the attachment's earlier required `role=worker` column and retain its active-by-default requirement.
 
@@ -52,16 +52,16 @@ With one known birthday and one blank birthday:
 
 ```csv
 username,first_name,last_name,gender,birth_date,password
-example.david,דוד,כהן,male,1995-04-12,ExampleOnlyDavid2026!A
-example.sarah,שרה,לוי,female,,ExampleOnlySarah2026!B
+example.david,דוד,כהן,male,1995-04-12,ExampleDavid2026!A
+example.sarah,שרה,לוי,female,,ExampleSarah2026!B
 ```
 
 Without a birthday column:
 
 ```csv
 username,first_name,last_name,gender,password
-example.david,דוד,כהן,male,ExampleOnlyDavid2026!A
-example.sarah,שרה,לוי,female,ExampleOnlySarah2026!B
+example.david,דוד,כהן,male,ExampleDavid2026!A
+example.sarah,שרה,לוי,female,ExampleSarah2026!B
 ```
 
 Use one version per file. These two examples describe the same usernames; importing both does not create four accounts. To include a comma in a name, enclose that field in double quotes, for example `"כהן, לוי"`. Save as **CSV UTF-8 with commas**, rather than a spreadsheet workbook or a semicolon-separated regional CSV.

@@ -41,8 +41,8 @@
                 <x-field name="username" label="שם משתמש" :value="old('username')" minlength="3" maxlength="60" autocomplete="off" dir="ltr" hint="3–60 תווים: אותיות באנגלית, ספרות, נקודה, מקף או קו תחתון. מתחיל באות או בספרה." required />
 
                 <div class="field-row">
-                    <x-field name="password" label="סיסמה" type="password" minlength="12" maxlength="72" autocomplete="new-password" hint="לפחות 12 תווים, עד 72 בתים. אות בעברית תופסת יותר מבית אחד. יש למסור את הסיסמה באופן פרטי." required />
-                    <x-field name="password_confirmation" label="אימות סיסמה" type="password" minlength="12" maxlength="72" autocomplete="new-password" required />
+                    <x-field name="password" label="סיסמה" type="password" :minlength="config('passwords.min_length')" :maxlength="config('passwords.max_length')" autocomplete="new-password" :hint="'הסיסמה חייבת להכיל בין '.config('passwords.min_length').' ל-'.config('passwords.max_length').' תווים.'" required />
+                    <x-field name="password_confirmation" label="אימות סיסמה" type="password" :minlength="config('passwords.min_length')" :maxlength="config('passwords.max_length')" autocomplete="new-password" required />
                 </div>
 
                 <div class="field-row">

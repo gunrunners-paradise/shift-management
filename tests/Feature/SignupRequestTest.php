@@ -21,7 +21,7 @@ class SignupRequestTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PASSWORD = 'Applicant-chosen-password-93';
+    private const PASSWORD = 'Applicant-pass-93';
 
     public function test_both_signup_pages_start_closed_and_direct_submissions_create_nothing(): void
     {
@@ -152,22 +152,20 @@ class SignupRequestTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_a_password_that_looks_like_a_hash_is_still_hashed_as_the_literal_chosen_password(): void
+    public function test_a_submitted_hash_exceeds_the_new_password_limit_and_creates_no_pending_request(): void
     {
         $this->openSignup('manager');
         $hashLookingPassword = Hash::make('Another-plaintext-password-73');
 
         $this->post(route('signup.store', 'manager'), $this->applicantAttributes([
             'password' => $hashLookingPassword, 'password_confirmation' => $hashLookingPassword,
-        ]))->assertSessionHasNoErrors();
+        ]))->assertSessionHasErrors('password');
 
-        $pending = PendingSignupRequest::query()->sole();
-        $this->assertNotSame($hashLookingPassword, $pending->password);
-        $this->assertTrue(Hash::check($hashLookingPassword, $pending->password));
-        $this->assertFalse(Hash::check('Another-plaintext-password-73', $pending->password));
+        $this->assertDatabaseCount('pending_signup_requests', 0);
+        $this->assertNull(session('_old_input.password'));
     }
 
-    public function test_password_whitespace_and_exact_twelve_character_boundary_survive_submission_and_approval(): void
+    public function test_literal_password_whitespace_survives_submission_and_approval(): void
     {
         $this->openSignup('worker');
         $password = '  abcdefgh  ';
@@ -235,7 +233,7 @@ class SignupRequestTest extends TestCase
         foreach (['worker', 'manager'] as $role) {
             $this->openSignup($role);
             $response = $this->get(route('signup.create', $role))->assertOk()
-                ->assertSee('הסיסמה חייבת להכיל לפחות 12 תווים')
+                ->assertSee('הסיסמה חייבת להכיל בין 8 ל-20 תווים.')
                 ->assertSee('name="username"', false)->assertSee('name="password_confirmation"', false)
                 ->assertDontSee('enter_digital_studio.svg', false)
                 ->assertDontSee('name="role"', false)->assertDontSee('name="is_active"', false);
@@ -639,7 +637,7 @@ class SignupRequestTest extends TestCase
             'invalid birthday' => ['birth_date', 'not-a-date'],
             'nonexistent leap day' => ['birth_date', '2001-02-29'],
             'future birthday' => ['birth_date', '2999-01-01'],
-            'eleven character password' => ['password', 'abcdefghijk'],
+            'seven character password' => ['password', 'abcdefg'],
             'seventy-three byte password' => ['password', str_repeat('x', 73)],
             'Hebrew password above byte limit' => ['password', str_repeat('א', 37)],
             'NUL in password' => ['password', "password\0with-nul-93"],

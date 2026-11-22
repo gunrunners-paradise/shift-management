@@ -14,7 +14,7 @@ class FirstManagerSetupTest extends TestCase
     public function test_operator_can_choose_the_first_managers_credentials_and_sign_in(): void
     {
         config(['app.url' => 'https://attendance.example.test']);
-        $password = 'Operator-chosen-test-password-93';
+        $password = 'Operator-pass-93';
 
         $this->artisan('app:create-manager')
             ->expectsQuestion('Username', 'chosen.manager')
@@ -81,8 +81,8 @@ class FirstManagerSetupTest extends TestCase
             ->expectsQuestion('First name', 'רחל')
             ->expectsQuestion('Last name', 'לוי')
             ->expectsChoice('Gender', 'other', ['female', 'male', 'other'])
-            ->expectsQuestion('Password', 'Operator-chosen-test-password-93')
-            ->expectsQuestion('Confirm password', 'Different-test-password-93')
+            ->expectsQuestion('Password', 'Operator-pass-93')
+            ->expectsQuestion('Confirm password', 'Different-pass-93')
             ->assertFailed();
 
         $this->assertDatabaseCount('users', 0);

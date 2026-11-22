@@ -64,7 +64,7 @@ For regular office hosting, follow [the Apache and HTTPS deployment guide](docs/
 
 ### Local development
 
-For a fresh clone, install dependencies with `composer install`, then follow [fresh checkout configuration](docs/DEPLOYMENT.md#fresh-checkout-configuration) to provision MariaDB and your private environment before migrating and creating the first manager. The [first-manager command](docs/DEPLOYMENT.md#first-manager-and-sign-in) is `php artisan app:create-manager`; it asks for a chosen username and hidden, confirmed password, then prints the login URL. Passwords require at least 12 characters and at most 72 UTF-8 bytes.
+For a fresh clone, install dependencies with `composer install`, then follow [fresh checkout configuration](docs/DEPLOYMENT.md#fresh-checkout-configuration) to provision MariaDB and your private environment before migrating and creating the first manager. The [first-manager command](docs/DEPLOYMENT.md#first-manager-and-sign-in) is `php artisan app:create-manager`; it asks for a chosen username and hidden, confirmed password, then prints the login URL. Newly chosen passwords require 8–20 characters.
 
 The prepared development workspace already has private `.env`/`.env.testing` files and a persistent database under `.local/mariadb/`. Use its [workspace commands](docs/DEVELOPMENT.md#run-in-this-workspace). `scripts/local-database.sh` manages that prepared database; a fresh Git clone does not include it, and the Pi uses system MariaDB instead.
 
@@ -73,6 +73,8 @@ The prepared development workspace already has private `.env`/`.env.testing` fil
 A Git clone contains the application source and installation files. Deployment also needs installed Composer dependencies, private environment configuration and a running database. To move existing users/history, restore MariaDB, private `storage/app/` uploads and the original `APP_KEY`; Git does not contain those records or secrets. Preserve `.env` and any private `.env.migrate` used by your installation. Ordinary updates and restarts do not require resetting tables, recreating accounts or regenerating the key.
 
 Keep protected off-device backups using [the backup and restore procedure](docs/DEPLOYMENT.md#off-device-backup-and-restore-rehearsal). Ignored files can still be essential runtime data: `.env`, uploaded avatars and database backups must remain private, while `vendor/` can be recreated with Composer.
+
+Existing passwords and pending signup requests retain their original credentials, including passwords longer than 20 characters. The [password policy follow-up](docs/PASSWORD-LENGTH-POLICY.md) explains compatibility and verification.
 
 ## Import worker accounts
 
@@ -97,7 +99,7 @@ Existing usernames are skipped without changing their accounts. Invalid input or
 
 ## Reset a forgotten password
 
-As a manager, open **רשימת משתמשים** in the dashboard, find the account and expand **שינוי סיסמה**. Enter the new password twice and choose **שמירת סיסמה**. Passwords require at least 12 characters and at most 72 UTF-8 bytes. Give the new password to that person privately; the application does not send or display it afterward.
+As a manager, open **רשימת משתמשים** in the dashboard, find the account and expand **שינוי סיסמה**. Enter the new password twice and choose **שמירת סיסמה**. Newly chosen passwords require 8–20 characters. Give the new password to that person privately; the application does not send or display it afterward.
 
 This works for other workers and managers, including inactive accounts. Their existing sessions end and active users sign in with the new password; inactive accounts remain disabled until separately reactivated. Profiles, bookings and history stay intact. There is no required password change at the next login. To change your own password, use **הפרופיל שלי** and enter your current password.
 
@@ -107,7 +109,7 @@ This works for other workers and managers, including inactive accounts. Their ex
 
 In the manager dashboard's **בקשות הצטרפות** section, open or close worker and manager registration independently. **Both start closed.** Applicants enter the correct address directly: `/signup/worker` or `/signup/manager`, relative to your installation's base address. The application contains no hyperlinks to either page. A closed page says **ההרשמה סגורה כעת** and refuses submissions.
 
-The two forms collect the same personal/login details, with an optional birthday and a password of at least **12 characters**. The page fixes the requested role. Submission stores a pending request; the person waits for approval and cannot log in yet. Managers tell approved applicants directly, and applicants then use their chosen username/password on the normal login page.
+The two forms collect the same personal/login details, with an optional birthday and a password of **8–20 characters**. The page fixes the requested role. Submission stores a pending request; the person waits for approval and cannot log in yet. Managers tell approved applicants directly, and applicants then use their chosen username/password on the normal login page.
 
 Review the combined list, ten requests per page. The **אישור כל הבקשות** and **מחיקת כל הבקשות** controls are above it and apply across all pages after one confirmation showing worker/manager counts. Individual actions are also available. Approval grants the displayed role; **מנהל/ת** receives the full existing manager permissions. Valid requests are approved while username conflicts stay pending with explanations. Closing registration leaves existing requests available for review.
 
@@ -144,6 +146,7 @@ Race tests use independent MariaDB connections and require PHP `pcntl` and local
 | [Extra features](docs/EXTRA-FEATURES-REPORT.md) | Additions and corrections outside numbered stage deliveries, with detailed report links. |
 | [Stage 7 report](docs/STAGE7-REPORT.md) | Local audit, browser checks, synthetic deployment/restore rehearsal and outstanding device checks. |
 | [Security audit](docs/SECURITY-AUDIT.md) | Scanner results, dependency/password/header fixes, regression checks and remaining deployment verification. |
+| [Password length policy](docs/PASSWORD-LENGTH-POLICY.md) | New 8–20 character limits, UI wording, existing-password compatibility and verification. |
 
 Earlier delivery reports are [Stage 1](docs/STAGE1-REPORT.md), [Stage 2](docs/STAGE2-REPORT.md), [Stage 3](docs/STAGE3-REPORT.md), [Stage 4](docs/STAGE4-REPORT.md), [Stage 5](docs/STAGE5-REPORT.md) and [Stage 6](docs/STAGE6-REPORT.md). Their results describe the dates and implementations recorded there.
 
