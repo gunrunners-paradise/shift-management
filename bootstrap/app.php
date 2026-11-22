@@ -15,7 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [EnsureAccountIsActive::class, SecureResponseHeaders::class]);
+        // Wrap routing and every other middleware so redirects, CSRF failures,
+        // authorization errors and unmatched URLs keep the same protections.
+        $middleware->prepend(SecureResponseHeaders::class);
+        $middleware->web(append: [EnsureAccountIsActive::class]);
         $middleware->alias(['role' => RequireRole::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn (Request $request) => route($request->user()->homeRoute()));

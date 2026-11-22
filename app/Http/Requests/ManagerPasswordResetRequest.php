@@ -31,9 +31,6 @@ class ManagerPasswordResetRequest extends FormRequest
     public function rules(): array
     {
         $passwordRules = (new UpdatePasswordRequest)->rules()['password'];
-        // Bcrypt rejects NUL bytes. Return a normal validation error rather
-        // than letting malformed input cause a hashing exception after submit.
-        $passwordRules[] = 'not_regex:/\x00/';
 
         return [
             // Reuse the exact self-service password and confirmation rules;
@@ -53,11 +50,6 @@ class ManagerPasswordResetRequest extends FormRequest
             'photo_path' => ['prohibited'],
             'photo' => ['prohibited'],
         ];
-    }
-
-    public function messages(): array
-    {
-        return ['password.not_regex' => 'הסיסמה מכילה תו שאינו נתמך. יש לבחור סיסמה אחרת.'];
     }
 
     /**

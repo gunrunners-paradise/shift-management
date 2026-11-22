@@ -143,6 +143,7 @@ Race tests use independent MariaDB connections and require PHP `pcntl` and local
 | [Agent instructions](AGENTS.md) | Confirmed business rules, design priorities and code standards. |
 | [Extra features](docs/EXTRA-FEATURES-REPORT.md) | Additions and corrections outside numbered stage deliveries, with detailed report links. |
 | [Stage 7 report](docs/STAGE7-REPORT.md) | Local audit, browser checks, synthetic deployment/restore rehearsal and outstanding device checks. |
+| [Security audit](docs/SECURITY-AUDIT.md) | Scanner results, dependency/password/header fixes, regression checks and remaining deployment verification. |
 
 Earlier delivery reports are [Stage 1](docs/STAGE1-REPORT.md), [Stage 2](docs/STAGE2-REPORT.md), [Stage 3](docs/STAGE3-REPORT.md), [Stage 4](docs/STAGE4-REPORT.md), [Stage 5](docs/STAGE5-REPORT.md) and [Stage 6](docs/STAGE6-REPORT.md). Their results describe the dates and implementations recorded there.
 

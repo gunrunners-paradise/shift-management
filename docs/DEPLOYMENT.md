@@ -326,6 +326,8 @@ Check Apache and application logs after deployment. `/up` confirms that Laravel 
 
 When updating, do not use `migrate:rollback` as an automatic recovery step: deletion and edited business records may make a reverse migration unsafe. Keep the old reviewed source revision and pre-update database/files backup available. If an update fails, keep maintenance mode while diagnosing; an operator chooses a compatible code rollback or a reviewed full restore. Record any data written since the backup before choosing to discard it.
 
+For production PHP, set expose_php=Off in the web runtime's PHP configuration, reload its service and verify that responses omit X-Powered-By. Set Apache's server-wide ServerTokens Prod and ServerSignature Off to reduce version disclosure. These host settings are separate from Laravel's response middleware; confirm them on the actual server. The [local security audit](SECURITY-AUDIT.md) used a loopback development server and does not verify production HTTPS or these host settings.
+
 ## Admin dashboard 500 after an update
 
 An existing Raspberry Pi installation reported HTTP `500` while a manager was signed in. Its log identified the missing signup settings table, and migration status showed the signup migration had not run:

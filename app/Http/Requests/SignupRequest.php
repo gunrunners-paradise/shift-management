@@ -26,7 +26,6 @@ class SignupRequest extends FormRequest
     {
         $rules = (new StoreUserRequest)->rules();
         $rules['username'][] = Rule::unique('pending_signup_requests');
-        $rules['password'][] = 'not_regex:/\x00/';
 
         // The route supplies the role. Public input cannot set authority,
         // account state, a stored hash, or another person's stable identity.
@@ -41,7 +40,6 @@ class SignupRequest extends FormRequest
     {
         return [
             'username.unique' => 'לא ניתן להשתמש בשם המשתמש הזה. יש לבחור שם משתמש אחר או לפנות למנהל/ת.',
-            'password.not_regex' => 'הסיסמה מכילה תו שאינו נתמך. יש לבחור סיסמה אחרת.',
             '*.prohibited' => 'הבקשה כוללת שדה שאינו מותר. יש להשתמש בשדות הטופס בלבד.',
         ];
     }

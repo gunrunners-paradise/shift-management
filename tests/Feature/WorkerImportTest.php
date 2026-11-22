@@ -230,6 +230,7 @@ class WorkerImportTest extends TestCase
             'eleven character password' => ['password', 'short-12345'],
             'password over character limit' => ['password', str_repeat('x', 73)],
             'password over bcrypt byte limit' => ['password', str_repeat('א', 37)],
+            'password containing a NUL byte' => ['password', "Synthetic-password\0suffix"],
         ];
     }
 

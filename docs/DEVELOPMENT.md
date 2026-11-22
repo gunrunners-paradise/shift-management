@@ -188,6 +188,8 @@ For a fresh test environment, follow [the test database setup](DEPLOYMENT.md#mar
 
 The race tests need PHP `pcntl` and local socket pairs; missing support is reported as a skipped test. They use independent committed MariaDB connections, not SQLite. Do not run two copies of the suite against the same test schema simultaneously.
 
+The [2026-11-22 security audit](SECURITY-AUDIT.md) records dependency and secret checks, Semgrep/ZAP results, the password/header regression scenarios and repeat commands. Keep active scanners on a separate synthetic site/database; they do not belong on this PHPUnit schema or the operator's application database.
+
 ## Read the code
 
 Start in [routes/web.php](../routes/web.php). `GET /login` calls `AuthenticatedSessionController::create()` and renders `auth/login.blade.php`. Its ordinary CSRF-protected form posts to `store()`. `LoginRequest::authenticate()` rate-limits attempts and asks Laravel's session guard to check the active `User` and password hash in MariaDB. The controller rotates the session and redirects to the role's home route.
