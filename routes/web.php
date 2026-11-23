@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BlockedDateController;
 use App\Http\Controllers\Admin\CalendarEventController;
 use App\Http\Controllers\Admin\DeskController;
+use App\Http\Controllers\Admin\ManagerCalendarController;
 use App\Http\Controllers\Admin\SignupRequestController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WorkdayReportController;
@@ -54,6 +55,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     });
 
     Route::middleware('role:manager')->group(function (): void {
+        Route::get('/admin/calendar', ManagerCalendarController::class)->name('admin.calendar');
         Route::patch('/admin/signup-settings/{signupRole}', [SignupRequestController::class, 'updateSetting'])
             ->whereIn('signupRole', ['worker', 'manager'])->name('admin.signups.settings.update');
         Route::post('/admin/signup-requests/review', [SignupRequestController::class, 'review'])->name('admin.signups.review');

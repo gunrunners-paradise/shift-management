@@ -35,6 +35,7 @@ A Hebrew, right-to-left application for planning office shifts, reserving desks 
 | Manager | Create/manage accounts, open/close worker and manager signup, approve/delete pending requests, reset another account's password, manage events, holidays, blocked dates and desks; view monthly receipts and download workday CSV reports. Managers do not book shifts/desks or submit worker receipts. |
 
 - Sunday–Thursday weekly calendar with five shift choices: **09:00–13:00**, **10:00–14:00**, **11:00–15:00**, **12:00–16:00**, or **09:00–16:30**. Workers select one period per date, from today through the next 28 calendar days.
+- Managers open **לוח משמרות הצוות** from the site menu to see who signed up for each shift. They can close today or a future workday and reopen it for fresh signups. [Team calendar guide](docs/DEVELOPMENT.md#manager-team-calendar)
 - Desk reservations independent of shifts, with overlap protection and server-side time/date validation. Blocking a workday cancels and prevents both shift selections and desk reservations.
 - Event/holiday titles beneath each matching calendar date, including future viewed weeks. Below the calendar: receipts first, then today's announcements, birthdays and coworkers.
 - Monthly receipt tracking and manager-requested CSV downloads with scheduled workday counts, dates and receipt status for an explicitly chosen month.

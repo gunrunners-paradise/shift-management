@@ -9,7 +9,9 @@
                 <nav aria-label="דפי המערכת">
                     <p class="menu-caption">דפי המערכת</p>
                     @if (auth()->user()->isManager())
-                        <a class="dropdown-link {{ request()->routeIs('admin.*') ? 'is-current' : '' }}" href="{{ route('admin.users.index') }}" @if (request()->routeIs('admin.*')) aria-current="page" @endif>ניהול המערכת</a>
+                        @php($onDashboard = request()->routeIs('admin.users.index', 'admin.signups.review'))
+                        <a class="dropdown-link {{ $onDashboard ? 'is-current' : '' }}" href="{{ route('admin.users.index') }}" @if ($onDashboard) aria-current="page" @endif>ניהול המערכת</a>
+                        <a class="dropdown-link {{ request()->routeIs('admin.calendar') ? 'is-current' : '' }}" href="{{ route('admin.calendar') }}" @if (request()->routeIs('admin.calendar')) aria-current="page" @endif>לוח משמרות הצוות</a>
                     @else
                         <a class="dropdown-link {{ request()->routeIs('worker.home') ? 'is-current' : '' }}" href="{{ route('worker.home') }}" @if (request()->routeIs('worker.home')) aria-current="page" @endif>לוח משמרות</a>
                         <a class="dropdown-link {{ request()->routeIs('worker.desks.*') ? 'is-current' : '' }}" href="{{ route('worker.desks.index') }}" @if (request()->routeIs('worker.desks.*')) aria-current="page" @endif>עמדות</a>

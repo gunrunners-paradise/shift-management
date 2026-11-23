@@ -15,7 +15,7 @@ class BlockedDateController extends Controller
         $data = $request->validated();
         $closures->block($request->user(), $data['shift_date'], $data['reason'] ?? null);
 
-        return redirect()->to(route('admin.users.index').'#blocks')
+        return $this->returnToCalendarOrDashboard($request->validated('calendar_week'))
             ->with('status', 'התאריך נחסם. המשמרות והזמנות העמדות בו בוטלו וההיסטוריה נשמרה.');
     }
 
@@ -23,7 +23,16 @@ class BlockedDateController extends Controller
     {
         $closures->unblock($request->user(), $request->validated('shift_date'));
 
-        return redirect()->to(route('admin.users.index').'#blocks')
+        return $this->returnToCalendarOrDashboard($request->validated('calendar_week'))
             ->with('status', 'החסימה הוסרה. משמרות והזמנות שבוטלו לא שוחזרו; ניתן לבחור ולהזמין מחדש.');
+    }
+
+    private function returnToCalendarOrDashboard(?string $week): RedirectResponse
+    {
+        if ($week !== null) {
+            return redirect()->route('admin.calendar', ['week' => $week]);
+        }
+
+        return redirect()->to(route('admin.users.index').'#blocks');
     }
 }

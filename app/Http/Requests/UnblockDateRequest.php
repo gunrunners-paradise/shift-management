@@ -21,6 +21,7 @@ class UnblockDateRequest extends FormRequest
         return [
             'shift_date' => ['required', 'date_format:Y-m-d'],
             'confirm_unblock' => ['required', 'accepted'],
+            'calendar_week' => ['sometimes', 'date_format:Y-m-d'],
         ];
     }
 }

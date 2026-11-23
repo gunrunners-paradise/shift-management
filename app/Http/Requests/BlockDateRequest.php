@@ -17,6 +17,7 @@ class BlockDateRequest extends FormRequest
             'shift_date' => ['required', 'date_format:Y-m-d'],
             'reason' => ['nullable', 'string', 'max:150'],
             'confirm_block' => ['required', 'accepted'],
+            'calendar_week' => ['sometimes', 'date_format:Y-m-d'],
         ];
     }
 }

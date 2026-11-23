@@ -57,6 +57,7 @@ class Stage7InterfaceTest extends TestCase
             'worker desks' => ['worker', 'worker.desks.index'],
             'worker profile' => ['worker', 'profile.edit'],
             'manager dashboard' => ['manager', 'admin.users.index'],
+            'manager shift calendar' => ['manager', 'admin.calendar'],
             'manager profile' => ['manager', 'profile.edit'],
         ];
     }

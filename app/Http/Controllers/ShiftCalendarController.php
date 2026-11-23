@@ -5,14 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CalendarWeekRequest;
 use App\Http\Requests\ClearShiftRequest;
 use App\Http\Requests\StoreShiftRequest;
-use App\Models\BlockedDate;
-use App\Models\CalendarEvent;
 use App\Models\MonthlyReceipt;
 use App\Models\Shift;
+use App\Services\CalendarWeek;
 use App\Services\ShiftSchedulingService;
 use App\Services\TodayInformationService;
-use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -25,66 +22,22 @@ class ShiftCalendarController extends Controller
      */
     public function index(CalendarWeekRequest $request, TodayInformationService $information): View
     {
-        $today = CarbonImmutable::today(config('app.timezone'));
-        $requestedDate = $request->validated('week') ?: $today->toDateString();
-        $weekStart = CarbonImmutable::createFromFormat('!Y-m-d', $requestedDate, config('app.timezone'))
-            ->startOfWeek(CarbonInterface::SUNDAY);
-        $weekEnd = $weekStart->addDays(4);
+        $week = new CalendarWeek($request->validated('week'));
+        $today = $week->today;
         $lastEditableDate = $today->addDays(config('shifts.booking_horizon_days'));
+        $days = $week->days();
+        $selections = Shift::active()->where('worker_id', $request->user()->getKey())
+            ->whereBetween('shift_date', $week->dateRange())->pluck('period', 'shift_date');
 
-        $selections = [];
-        $shifts = Shift::active()->where('worker_id', $request->user()->getKey())
-            ->whereBetween('shift_date', [$weekStart->toDateString(), $weekEnd->toDateString()])->get();
-
-        foreach ($shifts as $shift) {
-            $selections[$shift->shift_date->toDateString()] = $shift->period;
-        }
-
-        $blocks = [];
-        $blockedDates = BlockedDate::whereBetween('date', [$weekStart->toDateString(), $weekEnd->toDateString()])->get();
-
-        foreach ($blockedDates as $blockedDate) {
-            $blocks[$blockedDate->date->toDateString()] = $blockedDate;
-        }
-
-        // Date-header notices follow the browsed week, including dates beyond
-        // the booking horizon. Full announcements below still describe today.
-        $eventsByDate = [];
-        $calendarEvents = CalendarEvent::whereBetween('date', [$weekStart->toDateString(), $weekEnd->toDateString()])
-            ->orderBy('date')->orderBy('id')->get(['id', 'date', 'title', 'kind']);
-
-        foreach ($calendarEvents as $calendarEvent) {
-            $eventsByDate[$calendarEvent->date->toDateString()][] = $calendarEvent;
-        }
-
-        $days = [];
-        $weekdays = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי'];
-
-        foreach ($weekdays as $offset => $weekday) {
-            $date = $weekStart->addDays($offset);
-            $dateKey = $date->toDateString();
-            $block = $blocks[$dateKey] ?? null;
-            $days[] = [
-                'date' => $date,
-                'weekday' => $weekday,
-                'date_key' => $dateKey,
-                'is_today' => $date->isSameDay($today),
-                'editable' => $date->betweenIncluded($today, $lastEditableDate),
-                'blocked' => $block !== null,
-                'block_reason' => $block?->reason,
-                'selected_period' => $selections[$dateKey] ?? null,
-                'events' => $eventsByDate[$dateKey] ?? [],
-            ];
+        foreach ($days as $dateKey => $day) {
+            $days[$dateKey]['editable'] = $day['date']->betweenIncluded($today, $lastEditableDate);
+            $days[$dateKey]['selected_period'] = $selections->get($dateKey);
         }
 
         return view('worker.home', [
-            'weekStart' => $weekStart,
-            'weekEnd' => $weekEnd,
-            'today' => $today,
-            'previousWeek' => $weekStart->subWeek(),
-            'nextWeek' => $weekStart->addWeek(),
-            'periods' => config('shifts.periods'),
+            'week' => $week,
             'days' => $days,
+            'periods' => config('shifts.periods'),
             'todayInformation' => $information->forToday(),
             // Receipts follow the actual local month, never the browsed week.
             'receiptMonth' => $today->format('Y-m'),

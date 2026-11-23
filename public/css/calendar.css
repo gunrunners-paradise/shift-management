@@ -335,6 +335,57 @@
     text-align: center;
 }
 
+.team-calendar thead tr > :first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+}
+
+.team-calendar .shift-cell {
+    vertical-align: top;
+    padding-block: 12px;
+}
+
+.team-shift-names {
+    display: grid;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.team-calendar .team-day-closed {
+    color: #86223f;
+    background: #fce1ea;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.team-day-action {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    text-decoration: none;
+}
+
+.team-day-panel {
+    max-width: 620px;
+    margin: 16px auto 0;
+}
+
+.team-day-panel form {
+    display: grid;
+    gap: 16px;
+}
+
+.team-day-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 /* Native dialog supplies modal focus handling and Escape; JS restores the trigger. */
 .shift-dialog {
     width: calc(100% - 32px);
@@ -476,6 +527,11 @@
     .shift-cell {
         height: 64px;
         padding: 5px 3px;
+    }
+
+    .team-shift-names {
+        font-size: 12px;
+        line-height: 1.45;
     }
 
     .shift-slot {

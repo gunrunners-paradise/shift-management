@@ -19,7 +19,7 @@
             @csrf
             @method('PUT')
             <input type="hidden" name="month" value="{{ $receiptMonth }}">
-            <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
+            <input type="hidden" name="week" value="{{ $week->start->toDateString() }}">
             <input type="hidden" name="has_receipts" value="0">
             <label class="worker-receipts-choice" for="has-receipts">
                 <input id="has-receipts" type="checkbox" name="has_receipts" value="1" @checked($receiptIsChecked) aria-describedby="worker-receipts-hint{{ $errors->has('has_receipts') ? ' has-receipts-error' : '' }}" @if ($errors->has('has_receipts')) aria-invalid="true" @endif>

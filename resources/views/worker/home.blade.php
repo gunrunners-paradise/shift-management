@@ -14,15 +14,7 @@
 @endpush
 
 @section('content')
-    <section class="calendar-week-heading" aria-labelledby="calendar-heading">
-        <h1 id="calendar-heading">לוח המשמרות שלי</h1>
-        <p>
-            <time datetime="{{ $weekStart->toDateString() }}">{{ $weekStart->locale('he')->translatedFormat('j F Y') }}</time>
-            <span aria-hidden="true">–</span>
-            <span class="screen-reader-only">עד</span>
-            <time datetime="{{ $weekEnd->toDateString() }}">{{ $weekEnd->locale('he')->translatedFormat('j F Y') }}</time>
-        </p>
-    </section>
+    @include('calendar.heading', ['heading' => 'לוח המשמרות שלי'])
 
     <ul class="calendar-legend" aria-label="מקרא מצבי המשמרות">
         <li><span class="calendar-swatch calendar-swatch--selected" aria-hidden="true"></span>משמרת נבחרה</li>
@@ -31,63 +23,21 @@
         <li><span class="calendar-swatch calendar-swatch--blocked" aria-hidden="true"></span>יום חסום</li>
     </ul>
 
-    <nav class="calendar-navigation" aria-label="בחירת שבוע">
-        <a class="button button--primary" href="{{ route('worker.home', ['week' => $previousWeek->toDateString()]) }}">❮ שבוע קודם</a>
-        <a class="button button--primary" href="{{ route('worker.home', ['week' => $nextWeek->toDateString()]) }}">שבוע הבא ❯</a>
-        <a class="button button--primary calendar-current-week" href="{{ route('worker.home') }}">השבוע הנוכחי</a>
-    </nav>
+    @include('calendar.navigation', ['calendarRoute' => 'worker.home'])
 
     <p id="calendar-help" class="calendar-help">בחרו משמרת חממה אחת לכל יום. בחירה אחרת מחליפה את המשמרת הקיימת. ניתן לשנות מהיום ועד {{ config('shifts.booking_horizon_days') }} ימים קדימה, ולאורך כל היום הנוכחי.</p>
 
     <div class="calendar-scroll" role="region" aria-label="לוח משמרות שבועי" tabindex="0">
         <table class="shift-calendar" aria-describedby="calendar-help">
             <caption class="screen-reader-only">חמש אפשרויות משמרת בימים ראשון עד חמישי. הלוח מציג את הבחירות שלך בלבד.</caption>
-            <colgroup>
-                <col class="shift-label-column">
-                <col span="5">
-            </colgroup>
-            <thead>
-                <tr class="calendar-weekdays">
-                    <th scope="col">משמרת</th>
-                    @foreach ($days as $day)
-                        <th scope="col">{{ $day['weekday'] }}</th>
-                    @endforeach
-                </tr>
-                <tr class="calendar-dates">
-                    <th scope="row">תאריך</th>
-                    @foreach ($days as $day)
-                        <th @class(['calendar-date', 'calendar-date--today' => $day['is_today']])>
-                            @if ($day['is_today'])
-                                <span class="calendar-today-label">היום</span>
-                            @endif
-                            <time datetime="{{ $day['date_key'] }}">{{ $day['date']->format('d/m') }}</time>
-                            @if ($day['events'] !== [])
-                                <ul class="calendar-date-events" role="list" aria-label="אירועים ליום זה">
-                                    @foreach ($day['events'] as $event)
-                                        <li class="calendar-date-event">
-                                            <span class="calendar-date-event-kind">{{ $event->kindLabel() }}</span>
-                                            <bdi>{{ $event->title }}</bdi>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            @endif
-                        </th>
-                    @endforeach
-                </tr>
-            </thead>
+            @include('calendar.date-headings')
             <tbody>
                 @foreach ($periods as $periodCode => $period)
                     <tr>
-                        <th scope="row" class="shift-row-heading" aria-label="{{ $period['label'] }}">
-                            @if ($periodCode === 'full')
-                                <span class="shift-full-label">{{ $period['label'] }}</span>
-                            @endif
-                            <span class="shift-period-time"><bdi dir="ltr">{{ $period['start'] }}–{{ $period['end'] }}</bdi></span>
-                            <span class="shift-period-duration">{{ $period['duration_minutes'] / 60 }} שעות</span>
-                        </th>
+                        @include('calendar.period-heading')
                         @foreach ($days as $day)
                             <td class="shift-cell">
-                                <x-shift-slot :day="$day" :period="$period" :period-code="$periodCode" :week="$weekStart->toDateString()" />
+                                <x-shift-slot :day="$day" :period="$period" :period-code="$periodCode" :week="$week->start->toDateString()" />
                             </td>
                         @endforeach
                     </tr>
@@ -102,7 +52,7 @@
                                 <form id="clear-shift-{{ $day['date_key'] }}" method="POST" action="{{ route('worker.shifts.destroy', ['date' => $day['date_key']]) }}">
                                     @csrf
                                     @method('DELETE')
-                                    <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
+                                    <input type="hidden" name="week" value="{{ $week->start->toDateString() }}">
                                     <button class="calendar-clear-button" type="submit" aria-label="בלי משמרת ביום {{ $day['weekday'] }}, {{ $day['date']->format('d/m/Y') }}">בלי משמרת</button>
                                 </form>
                             @elseif ($day['blocked'])
