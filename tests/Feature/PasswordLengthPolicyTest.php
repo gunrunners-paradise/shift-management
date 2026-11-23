@@ -78,6 +78,11 @@ class PasswordLengthPolicyTest extends TestCase
             'eight Hebrew characters' => [str_repeat('א', 8), true],
             'twenty Hebrew characters' => [str_repeat('א', 20), true],
             'literal boundary whitespace' => ['  abcd  ', true],
+            // PHP identifies these short strings as hashes despite their being
+            // valid literal passwords. Every input workflow must hash them.
+            'literal Argon2i-looking password' => ['$argon2i$', true],
+            'literal Argon2id-looking password' => ['$argon2id$', true],
+            'literal Argon2id version header' => ['$argon2id$v=19$', true],
             'seven characters' => ['Abcd123', false],
             'twenty-one characters' => [str_repeat('a', 21), false],
             'twenty-one Hebrew characters' => [str_repeat('א', 21), false],
@@ -235,6 +240,9 @@ class PasswordLengthPolicyTest extends TestCase
             'eight characters' => ['Abcd1234', true],
             'twenty characters' => [str_repeat('a', 20), true],
             'twenty Hebrew characters' => [str_repeat('א', 20), true],
+            'literal Argon2i-looking password' => ['$argon2i$', true],
+            'literal Argon2id-looking password' => ['$argon2id$', true],
+            'literal Argon2id version header' => ['$argon2id$v=19$', true],
             'seven characters' => ['Abcd123', false],
             'twenty-one characters' => [str_repeat('a', 21), false],
         ];

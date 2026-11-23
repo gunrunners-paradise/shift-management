@@ -16,7 +16,7 @@ class CreateFirstManager extends Command
     protected $description = 'Interactively create the first manager without default credentials';
 
     /**
-     * Read the password with terminal echo disabled, validate, and hash via User.
+     * Read the password with echo disabled, validate, and explicitly hash in the service.
      * No password argument, terminal output, fixture, or log contains plaintext.
      */
     public function handle(AccountManagementService $accounts): int

@@ -22,6 +22,10 @@ class AccountManagementService
         return $this->managerTransaction->run($actor, function () use ($attributes): User {
             $this->ensureUsernameIsAvailable($attributes['username']);
 
+            // Input is always a literal chosen password, even when PHP thinks
+            // it resembles a hash. Only our generated hash reaches the cast.
+            $attributes['password'] = Hash::make($attributes['password']);
+
             return User::create($this->accountAttributes($attributes));
         });
     }
@@ -167,6 +171,7 @@ class AccountManagementService
 
             $this->ensureUsernameIsAvailable($attributes['username']);
             $attributes['role'] = 'manager';
+            $attributes['password'] = Hash::make($attributes['password']);
 
             return User::create($this->accountAttributes($attributes));
         });
@@ -179,7 +184,7 @@ class AccountManagementService
         }
     }
 
-    /** Explicitly select permitted input; no request can inject an active flag. */
+    /** Select permitted account fields; callers supply an explicitly generated hash. */
     private function accountAttributes(array $attributes): array
     {
         return [

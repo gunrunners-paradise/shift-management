@@ -1,0 +1,90 @@
+# Password hashing and change-attempt limit — 2026-11-23
+
+The user authorized both security fixes after reviewing their behavior and implementation. This is a Stage 7 follow-up delivered for review; it does not approve the office pilot or advance a stage.
+
+## Behavior
+
+Every newly chosen password is explicitly hashed using Laravel's configured `Hash::make()` before assignment to `User`. Account creation, first-manager setup and profile changes now match the existing signup, CSV import and administrative-reset workflows. Short Argon2-looking passwords within the approved length range are treated as literal text, avoiding automatic-cast configuration exceptions and HTTP 500 responses.
+
+The `User` hashed cast remains in place and accepts the generated hash unchanged. Signup approval still transfers the trusted stored hash unchanged. Existing passwords, legacy pending requests, the 8–20 character policy, NUL rejection, 72-byte safeguard and literal whitespace are preserved. Hashing algorithm, cost and automatic salt generation are unchanged.
+
+Both workers and managers may make **five incorrect current-password checks within a fixed 15-minute window**:
+
+- The first incorrect check starts the window. The first four failures show the ordinary incorrect-password error; the fifth shows the remaining cooldown.
+- Once exhausted, further checks are rejected before password verification, including a correct password. Blocked requests do not extend the window.
+- The allowance follows the account across sessions, CSRF tokens and IP addresses. Logout/login does not reset it.
+- The account remains signed in and can use ordinary application pages. The password, remember token, account version, stored sessions and history are unchanged by rejection.
+- At expiry another attempt is allowed. A successful password replacement provides a fresh allowance, preserves the current session and revokes other sessions through the existing workflow.
+- Invalid forms stop before password verification and do not consume guesses. Native forms show Hebrew feedback with remaining seconds; JSON clients receive the same field error with HTTP 422. Password fields remain blank after errors.
+
+## Code and transaction design
+
+`config/passwords.php` defines `change_max_attempts = 5` and `change_decay_seconds = 900`, alongside the existing new-password length limits.
+
+`ProfileService::changePassword()` acquires a database/account-specific MariaDB named gate, then `changePasswordUnderLock()` locks and rechecks the active account/session version. The row lock coordinates the allowance check, current-password verification and failure increment with other account workflows. The named gate remains held across commit and cleanup, when the row lock has already been released. Another password-change request must wait until cleanup finishes, preventing a successful change from erasing a later guess or incorrectly carrying old failures into a new password. The gate is released in `finally` after success or failure; MariaDB also releases it if the connection closes. An exhausted ten-second gate wait returns a normal Hebrew busy error without verifying a password or consuming a guess.
+
+Laravel's `RateLimiter` uses the configured shared server cache. The default file cache suits the single-server deployment; an array cache is reserved for tests and cannot retain production counts between processes. Clearing the server cache also clears its attempt counters. The HTTP controller calls the service without an outer transaction, so commit callbacks complete before the named gate is released; future callers must preserve that transaction boundary.
+
+A rejected attempt returns field errors from the transaction, then throws the validation exception after commit. This prevents a database-backed cache on the same connection from rolling back its failure count. Unexpected exceptions still roll back account writes normally.
+
+The cache/named-lock key fingerprints only the database and stable account ID. It contains no password or password hash. A new browser/session/address produces the same key. Automatic login rehashing preserves the count too: refreshing a hash does not change the account's allowance. `DB::afterCommit()` clears the count only after a successful profile password change, while its named gate still prevents another guess. Manager password resets retain their existing session-revocation behavior and do not bypass an unexpired profile cooldown.
+
+Explicit hashing lives at plaintext entry points, rather than in the shared `accountAttributes()` helper: import already supplies a generated hash to that helper, and signup approval supplies a trusted stored hash directly to `User`.
+
+## Request-to-code reading guide
+
+| Entry point | Coordination and persistence | Result |
+|---|---|---|
+| `POST /admin/users` (`admin.users.store`) | `StoreUserRequest` → `Admin/UserController::store()` → `AccountManagementService::create()` under `ManagerTransaction` → `Hash::make()` → `User` | Redirect to `admin/users/index.blade.php` |
+| `php artisan app:create-manager` | `CreateFirstManager::handle()` validates the hidden, confirmed password → `AccountManagementService::bootstrap()` under the same manager gate → `Hash::make()` → `User` | Existing secure username/login instructions; no plaintext output |
+| `PUT /profile/password` (`profile.password.update`) | `UpdatePasswordRequest` → `ProfileController::updatePassword()` → `ProfileService::changePassword()` acquires the account gate → `changePasswordUnderLock()` uses the locked account, `RateLimiter`, `Hash::check()`, then explicit `Hash::make()` and `User` save | Existing session rotation and redirect to `profile/edit.blade.php` |
+
+`components/messages.blade.php` and `components/field.blade.php` render the cooldown error. Existing `public/js/app.js` only enhances dropdowns/password visibility. No route, controller, Blade, CSS or JavaScript changes are necessary. No migration or data conversion is required.
+
+## Changed files
+
+| Area | Files |
+|---|---|
+| Password workflows | `app/Services/AccountManagementService.php`, `app/Services/ProfileService.php`, `app/Console/Commands/CreateFirstManager.php` (comment updated) |
+| Shared configuration | `config/passwords.php` |
+| Automated coverage | `tests/Feature/PasswordLengthPolicyTest.php`, `tests/Feature/PasswordChangeRateLimitTest.php`, `tests/Feature/ProfileConcurrencyTest.php` |
+| Policy and review documentation | `AGENTS.md`, `ROADMAP.md`, `README.md`, `docs/DEVELOPMENT.md`, `docs/EXTRA-FEATURES-REPORT.md`, `docs/PASSWORD-SECURITY.md` |
+
+## Verification
+
+- Final limiter/concurrency tests: **16 passed, 258 assertions, 11.577 seconds**.
+- Final full MariaDB suite: **878 passed, 6,293 assertions, 126.577 seconds**, with zero failures, errors or skips; 44 scenarios were added to the previous 834-test suite.
+- Global Laravel Pint, strict Composer validation, platform requirements and whitespace checks passed. All 139 local documentation file targets in the changed guides/instructions exist.
+
+The new hash-looking input case reproduced an HTTP 500 before the service fix. Initial test setup attempts completed zero assertions because sandbox socket access was blocked and the detached local database then stopped. A foreground restart reused the existing MariaDB files without resetting data. Early new-test failures were fixtures: database defaults required refreshing the comparison model, repeated browser requests needed a fresh account instance and a persisted session cookie for the redirected GET, and the new cleanup race needed its test-only DB import. Those fixtures were corrected; no production session middleware or view change was needed.
+
+The first implementation passed 877 tests / 6,286 assertions. Final review added an automatic-login-rehash case, which exposed that using the password hash in the cache key could reset the allowance during login. The final account-ID key and commit-spanning gate fix that case while also protecting cleanup from concurrent new guesses. The final results above supersede that intermediate run.
+
+`PasswordLengthPolicyTest` adds literal Argon2i, Argon2id and version-header cases across all eight HTTP password-selection workflows and both CLI workflows. Its existing scenarios cover whitespace, Hebrew, length/byte boundaries, legacy login and unchanged pending hashes.
+
+`PasswordChangeRateLimitTest` covers both roles, unchanged account/session state, continued ordinary access, expiry from the first failure, no extension on blocked requests, session/CSRF/IP changes, logout/login including automatic hash refresh, independent accounts, successful replacement, invalid forms, native/JSON errors, database-cache persistence and rollback on an unexpected write failure.
+
+`ProfileConcurrencyTest` adds eight independent MariaDB processes using one isolated shared file cache. It verifies exactly five password checks, with three later requests rejected before verification. Another race opens the post-commit/pre-cleanup gap and verifies that a new guess waits for cleanup and receives the fresh allowance. Existing simultaneous password-change and deactivation races remain applicable.
+
+Run the suite only with the [dedicated MariaDB test configuration](DEVELOPMENT.md#automated-verification):
+
+```bash
+php vendor/bin/phpunit tests/Feature/PasswordLengthPolicyTest.php tests/Feature/PasswordChangeRateLimitTest.php tests/Feature/ProfileConcurrencyTest.php
+php vendor/bin/phpunit
+vendor/bin/pint --test
+```
+
+## Deployment and manual review
+
+Deploy the matching source, including `config/passwords.php`, through the existing deployment procedure. Rebuild configuration caches as appropriate. Preserve the private environment, persistent shared cache configuration and application data. Do not rerun first-manager setup on an existing installation; there is no migration, import or account-reset step for this fix.
+
+On a disposable review installation using synthetic accounts:
+
+1. Create a worker and a manager using an allowed short Argon2-looking literal password such as `$argon2id$`. Sign in using that exact text. Test first-manager setup only on a separate fresh installation.
+2. Change a synthetic account's password through its profile to another allowed hash-looking string. Confirm success and subsequent login with the exact chosen text.
+3. Submit four incorrect current passwords with otherwise valid new-password fields. Check the normal error. The fifth should show remaining seconds; verify the message on mobile and with JavaScript disabled.
+4. Try a correct current password during cooldown. Confirm rejection, an unchanged password and continued access to the profile and role's home page.
+5. Log out and back in or use another browser with the same account. Confirm that the cooldown remains. Another account should remain unaffected.
+6. Wait until 15 minutes after the first failure, then change the password successfully. Verify that other sessions require a fresh login and the current browser remains signed in.
+
+Automated test records use the dedicated test schema and isolated cache fixtures. Real-account passwords and real signup switches must not be changed for development verification. Owner browser acceptance, Raspberry Pi deployment and final office-pilot approval remain pending.

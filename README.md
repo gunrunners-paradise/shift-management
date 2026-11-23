@@ -40,6 +40,7 @@ A Hebrew, right-to-left application for planning office shifts, reserving desks 
 - Monthly receipt tracking and manager-requested CSV downloads with scheduled workday counts, dates and receipt status for an explicitly chosen month.
 - Personal profiles, private avatars, password changes, account suspension/reactivation and explicit account/desk deletion.
 - Username/password login with **30 days of inactivity** per session. Application requests renew that period; logout, account deactivation and manager password resets revoke the affected access.
+- Profile password changes allow five incorrect current-password attempts within 15 minutes of the first failure. Cooldown preserves sign-in and ordinary application access.
 
 Dates follow `Asia/Jerusalem`. CSV workday reports describe scheduled shifts, rather than verified attendance or paid hours. Signup requires manager approval and starts closed for both roles. There is no default password.
 
@@ -147,6 +148,7 @@ Race tests use independent MariaDB connections and require PHP `pcntl` and local
 | [Stage 7 report](docs/STAGE7-REPORT.md) | Local audit, browser checks, synthetic deployment/restore rehearsal and outstanding device checks. |
 | [Security audit](docs/SECURITY-AUDIT.md) | Scanner results, dependency/password/header fixes, regression checks and remaining deployment verification. |
 | [Password length policy](docs/PASSWORD-LENGTH-POLICY.md) | New 8–20 character limits, UI wording, existing-password compatibility and verification. |
+| [Password security](docs/PASSWORD-SECURITY.md) | Explicit hashing of literal passwords, account-wide change-attempt limits, code paths and verification. |
 
 Earlier delivery reports are [Stage 1](docs/STAGE1-REPORT.md), [Stage 2](docs/STAGE2-REPORT.md), [Stage 3](docs/STAGE3-REPORT.md), [Stage 4](docs/STAGE4-REPORT.md), [Stage 5](docs/STAGE5-REPORT.md) and [Stage 6](docs/STAGE6-REPORT.md). Their results describe the dates and implementations recorded there.
 
