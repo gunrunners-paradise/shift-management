@@ -118,3 +118,13 @@ For Semgrep, this audit downloaded the official p/php and p/javascript rule sets
 For owner review, use disposable accounts to sign in as both roles, replace a future shift, reserve a desk, save receipts, update a profile/photo and download a CSV. Check password reset/deactivation with independent browser sessions. Check that forbidden pages and a missing page retain their expected status and security headers. A desktop/mobile visual review remains useful, although this follow-up changed no business-page markup or styles.
 
 Actual Raspberry Pi capacity, office-network exposure, Apache public-root enforcement, production TLS/cookie behavior, reboot recovery, off-device backup/restore and final office-pilot acceptance remain pending. No stage checkbox or final approval was changed.
+
+## Laravel 13.44.1 update — 2026-11-25
+
+Raised the minimum `laravel/framework` version to `^13.44.1` and updated the lock file from 13.40.0 to 13.44.1. Laravel was the only package updated. This release includes the optional file-upload validation fix first shipped in 13.43.0. It applies to the profile photo field, where the application limits uploads to 2 MiB and 2048 pixels per dimension. [Laravel security advisory](https://github.com/laravel/framework/security/advisories/GHSA-hxc4-wvjf-r59p)
+
+On PHP 8.3.6, `php artisan --version` reported 13.44.1. Strict Composer validation and platform checks passed. `composer audit --locked` reported zero security advisories. Configuration, route and Blade cache builds succeeded using temporary cache paths.
+
+The full dedicated MariaDB suite passed **884 tests and 6,397 assertions in 123.83 seconds**, including the existing profile tests for valid and oversized photos. These tests cover ordinary upload handling. The advisory-specific fix was verified by checking the installed framework version against the patched release. The suite ran through Artisan after clearing configuration because Composer 2.7.1 rejected the existing test shortcut before it could start the tests.
+
+Two login concurrency findings remain open. A login-time password rehash can overwrite a concurrent password change, and simultaneous login attempts can exceed the application's configured attempt limits. The upgrade addresses the upload advisory. Pi deployment and on-device sign-in and photo checks are pending operator verification. [Deployment procedure](DEPLOYMENT.md#raspberry-pi-and-apache-configuration)

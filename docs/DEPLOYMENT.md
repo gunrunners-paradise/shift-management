@@ -205,7 +205,7 @@ php artisan test
 vendor/bin/pint --test
 ```
 
-`composer test` also clears cached configuration before running the suite. The concurrency scenarios require PHP `pcntl` and local socket pairs; read the test output and report any skipped scenarios. Database tests use MariaDB rather than substituting SQLite.
+Use the Artisan commands above with the workspace's Composer 2.7.1. That Composer version passes the test shortcut's `@no_additional_args` marker directly to Artisan, which rejects it. The concurrency scenarios require PHP `pcntl` and local socket pairs. Check the test output for skipped scenarios.
 
 ## Raspberry Pi and Apache configuration
 
@@ -305,12 +305,18 @@ Profile photos are private files under `storage/app/private/avatars/`, with rand
 
 The application accepts JPG, PNG and WebP files up to 2048KB, with width/height at most 2048 pixels. Configure the web PHP installation with `upload_max_filesize` at least `2M` and `post_max_size` at least `8M`, then reload the applicable PHP/Apache service. Keep the form's documented application limit even if the server allows larger uploads. Monitor private upload storage as part of the Pi's disk checks.
 
-With the site in maintenance mode for an update, back up first, clear cached configuration, migrate using the private migration environment, and rebuild caches with runtime configuration:
+For an existing installation, take an [off-device backup](#off-device-backup-and-restore-rehearsal) and keep the site in maintenance mode through the update. Deploy the reviewed source revision and its matching `composer.lock`. From the deployed directory, run each command in order and stop if one fails.
 
 ```bash
-php artisan down --retry=60
+composer install --no-dev --optimize-autoloader
+composer check-platform-reqs --no-dev
+php artisan --version
 php artisan config:clear
-php artisan migrate --env=migrate --force
+```
+
+Confirm that the reported Laravel version matches the reviewed release. If the release includes pending application migrations, run `php artisan migrate --env=migrate --force` now. For the framework-only update to 13.44.1 on an up-to-date schema, proceed directly to rebuilding the caches with the runtime configuration.
+
+```bash
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
@@ -382,7 +388,7 @@ Use the actual project directory if it differs. Keep `APP_DEBUG=false`; inspect 
    This service command applies to that installation; use the existing Apache/PHP service procedure for an Apache deployment.
 5. Run `php artisan migrate:status` again and confirm `2026_11_03_000000_create_signup_tables` shows `Ran`. Refresh `/admin` in the manager's browser and verify the dashboard loads, including the signup-request section. The migration creates `signup_settings` and `pending_signup_requests`, starts both registration switches closed, and preserves existing accounts, passwords, sessions and work history. A forced logout is unnecessary for this repair.
 
-For future updates, apply the [signup update procedure](ACCOUNT-SIGNUP.md#install-or-update) before reopening the site and verify the manager dashboard afterward. Pulling code or restarting the server alone does not apply database migrations. These are operator recovery instructions; the reported log and pending status confirmed the cause, but successful Pi recovery still requires the checks above.
+When upgrading from a revision that predates signup, apply the [signup update procedure](ACCOUNT-SIGNUP.md#install-or-update) before reopening the site and verify the manager dashboard afterward. Pulling code or restarting the server alone does not apply database migrations. These are operator recovery instructions; the reported log and pending status confirmed the cause, but successful Pi recovery still requires the checks above.
 
 ## Off-device backup and restore rehearsal
 
