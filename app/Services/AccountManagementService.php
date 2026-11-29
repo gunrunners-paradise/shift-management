@@ -112,7 +112,7 @@ class AccountManagementService
                 return;
             }
 
-            if ($account->isManager() && User::where('role', 'manager')->where('is_active', true)->count() <= 1) {
+            if ($account->isManager() && User::activeManagers()->count() <= 1) {
                 throw ValidationException::withMessages([
                     'account' => 'לא ניתן להשבית את חשבון המנהל הפעיל האחרון.',
                 ]);
@@ -159,13 +159,14 @@ class AccountManagementService
     }
 
     /**
-     * Create the first manager from validated CLI input; return null if one exists.
-     * A repeat run never resets a password, even for an inactive manager.
+     * Create an active manager from validated CLI input, returning null if one
+     * is already active. The gate serializes recovery even when the initial
+     * lookup found only inactive accounts and two operators were prompted.
      */
     public function bootstrap(array $attributes): ?User
     {
         return $this->managerTransaction->run(null, function () use ($attributes): ?User {
-            if (User::where('role', 'manager')->exists()) {
+            if (User::activeManagers()->exists()) {
                 return null;
             }
 

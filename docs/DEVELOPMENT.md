@@ -40,7 +40,7 @@ php artisan app:create-manager
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Run the manager command in your own private interactive terminal. Choose a username and a password of 8–20 characters for newly chosen passwords. Password and confirmation are hidden; the command prints only the username, manager role, login URL, and sign-in instructions. Open **http://127.0.0.1:8000/login** and use the credentials you chose. Repeating setup preserves the existing manager and password. There are no default credentials. The separately approved signup pages start closed and create only pending requests until a manager approves them.
+Run the manager command in your own private interactive terminal. When there are zero active managers, choose an unused username and a password of 8–20 characters. Password entry and confirmation are hidden. Open **http://127.0.0.1:8000/login** and use the credentials you chose. A repeat run displays the oldest active manager's username. If all managers are inactive, the command creates a separate account and preserves their credentials and history. The signup pages start closed and create only pending requests until a manager approves them. [Manager setup and recovery](DEPLOYMENT.md#first-manager-and-sign-in)
 
 Login sessions expire after **30 days of inactivity** (`SESSION_LIFETIME=43200` minutes). Application requests renew the timeout; explicit logout or account deactivation ends access immediately.
 

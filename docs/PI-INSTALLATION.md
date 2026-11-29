@@ -172,7 +172,9 @@ php artisan migrate --env=migrate
 php artisan app:create-manager
 ```
 
-Migrations should finish with `DONE`. The manager command uses normal `.env` runtime credentials. Choose a username, name, gender and a hidden, confirmed password. The password must have 8–20 characters for newly chosen passwords. The command prints the username and login URL, never the password. Repeating it preserves an existing manager.
+Migrations should finish with `DONE`. The manager command uses normal `.env` runtime credentials. Choose an unused username, name, gender and a hidden, confirmed password of 8–20 characters. The command prints the username and login URL.
+
+On an installed Pi with all managers inactive, run only `php artisan app:create-manager` from the project directory to create a new active manager. Existing inactive accounts keep their credentials and history. If a manager is already active, the command displays the oldest active manager's username and login URL. [Recovery procedure](DEPLOYMENT.md#first-manager-and-sign-in)
 
 The signup migration creates separate pending-request/settings tables, with worker and manager signup both **closed by default**. It creates no user. After first-manager login, use **בקשות הצטרפות** to open the appropriate page and review requests when wanted. The application deliberately provides no signup hyperlinks. See [the signup guide](ACCOUNT-SIGNUP.md) for the two paths, approval/deletion instructions and existing-installation update commands; signup does not replace first-manager CLI setup.
 

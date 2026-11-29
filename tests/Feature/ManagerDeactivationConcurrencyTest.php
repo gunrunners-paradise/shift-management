@@ -72,14 +72,16 @@ class ManagerDeactivationConcurrencyTest extends TestCase
         ];
     }
 
-    public function test_simultaneous_first_manager_setups_create_only_one_manager(): void
+    #[DataProvider('initialManagerCounts')]
+    public function test_simultaneous_setups_create_exactly_one_active_manager(int $inactiveCount): void
     {
         if (! function_exists('pcntl_fork') || ! function_exists('stream_socket_pair')) {
             $this->markTestSkipped('The MariaDB race test requires PHP pcntl and local socket pairs.');
         }
 
-        // There is no existing manager row to lock. Bootstrap must serialize that absent-row case.
-        $this->assertDatabaseCount('users', 0);
+        // Both operators have seen zero active managers before the race begins.
+        User::factory()->manager()->inactive()->count($inactiveCount)->create();
+        $this->assertSame(0, User::activeManagers()->count());
         DB::disconnect();
         $processes = [
             $this->startAccountMutationProcess('bootstrap'),
@@ -107,8 +109,14 @@ class ManagerDeactivationConcurrencyTest extends TestCase
         DB::purge();
         sort($results);
         $this->assertSame(['already-exists', 'created'], $results);
-        $this->assertDatabaseCount('users', 1);
-        $this->assertTrue(User::query()->sole()->isManager());
+        $this->assertDatabaseCount('users', $inactiveCount + 1);
+        $this->assertSame(1, User::activeManagers()->count());
+        $this->assertSame($inactiveCount, User::where('role', 'manager')->where('is_active', false)->count());
+    }
+
+    public static function initialManagerCounts(): array
+    {
+        return ['first installation' => [0], 'all existing managers inactive' => [2]];
     }
 
     /**

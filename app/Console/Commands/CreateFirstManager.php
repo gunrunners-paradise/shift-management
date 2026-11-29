@@ -8,12 +8,13 @@ use App\Services\AccountManagementService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CreateFirstManager extends Command
 {
     protected $signature = 'app:create-manager';
 
-    protected $description = 'Interactively create the first manager without default credentials';
+    protected $description = 'Interactively create a manager when no manager is active';
 
     /**
      * Read the password with echo disabled, validate, and explicitly hash in the service.
@@ -21,10 +22,10 @@ class CreateFirstManager extends Command
      */
     public function handle(AccountManagementService $accounts): int
     {
-        $existingManager = User::where('role', 'manager')->orderBy('id')->first();
+        $activeManagers = User::activeManagers()->orderBy('id');
+        $existingManager = $activeManagers->first();
 
         if ($existingManager !== null) {
-            $this->info('A manager already exists. No account or password was changed.');
             $this->showSignInInstructions($existingManager);
 
             return self::SUCCESS;
@@ -47,36 +48,34 @@ class CreateFirstManager extends Command
             'password_confirmation' => $this->secret('Confirm password', false),
         ];
 
-        $validator = Validator::make($attributes, (new StoreUserRequest)->rules());
+        try {
+            $validated = Validator::make($attributes, (new StoreUserRequest)->rules())->validate();
+            $manager = $accounts->bootstrap($validated);
+        } catch (ValidationException $exception) {
+            // Another setup may already have created the submitted username.
+            $manager = $activeManagers->first();
+            if ($manager === null) {
+                foreach ($exception->validator->errors()->all() as $message) {
+                    $this->error($message);
+                }
 
-        if ($validator->fails()) {
-            foreach ($validator->errors()->all() as $message) {
-                $this->error($message);
+                return self::FAILURE;
             }
-
-            return self::FAILURE;
         }
 
-        $manager = $accounts->bootstrap($validator->validated());
-
-        if ($manager === null) {
-            $this->info('A manager already exists. No account or password was changed.');
-            $manager = User::where('role', 'manager')->orderBy('id')->firstOrFail();
-        } else {
-            $this->info('First manager created successfully.');
-        }
-
-        $this->showSignInInstructions($manager);
+        // A null result means another operator won the locked creation check.
+        $this->showSignInInstructions($manager ?? $activeManagers->firstOrFail());
 
         return self::SUCCESS;
     }
 
     private function showSignInInstructions(User $manager): void
     {
+        $this->info($manager->wasRecentlyCreated ? 'Active manager created successfully.' : 'An active manager already exists.');
         $this->line('Username: '.$manager->username);
         $this->line('Role: manager');
         $this->line('Login URL: '.rtrim(config('app.url'), '/').'/login');
-        $this->line('Open the login URL and enter this username and the password you chose.');
+        $this->line("Open the login URL and sign in with this account's password.");
         $this->line('Passwords are never printed. Additional accounts are created on the manager dashboard.');
     }
 }

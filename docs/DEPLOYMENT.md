@@ -162,7 +162,7 @@ If using one combined local database account, use `php artisan migrate` instead 
 
 ## First manager and sign-in
 
-Run `php artisan app:create-manager` in an interactive terminal. The prompts are:
+Run `php artisan app:create-manager` in a private interactive terminal on the server. If a manager is already active, the command prints the oldest active manager's username and login URL. Sign in with that account's existing password. If there are zero active managers, the command prompts for a new account.
 
 1. `Username`
 2. `First name`
@@ -173,7 +173,9 @@ Run `php artisan app:create-manager` in an interactive terminal. The prompts are
 
 Choose the username and password yourself in a private terminal. Use 8–20 characters for a newly chosen password. The command refuses an insecure visible-input fallback. Password validation matches account creation and requires confirmation. On success it prints the chosen username, `Role: manager`, and `Login URL:` derived from `APP_URL`; it never prints the password. Open that URL, sign in with the credentials you chose, and use account administration to create a worker or another manager.
 
-Repeat setup detects an existing manager before asking questions. It neither creates a duplicate nor resets a password, including when an existing manager is inactive. Recovery of manually damaged administrator data requires a deliberate administrative procedure; rerunning bootstrap is not a password-reset workflow.
+**Recovery when all managers are inactive.** Run the same command from the project directory and choose an unused username. It creates a separate active manager. The inactive accounts retain their IDs, credentials, inactive status and history. Open the printed URL with the new credentials and confirm that the manager dashboard loads. This recovery uses the existing tables and requires no migration.
+
+If two operators start recovery together, the command checks for an active manager again under the shared MariaDB account lock. One operator creates the account. The other sees the active manager's username. The password set by the operator who created the account is the one that works. [Command](../app/Console/Commands/CreateFirstManager.php) · [Locked creation](../app/Services/AccountManagementService.php)
 
 Verify the manager lands on `/admin` and can create a worker, then sign out and verify the worker lands on `/worker`. Each role must receive HTTP 403 on the other role's page. Deactivating an account must block its next authenticated request; the last active manager must remain protected.
 
