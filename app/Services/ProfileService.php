@@ -73,7 +73,8 @@ class ProfileService
 
     /**
      * Verify the latest password under the user lock, replace its secure hash,
-     * rotate the remember token and revoke other stored sessions atomically.
+     * advance the session version, rotate the remember token and revoke other
+     * stored sessions in the same transaction.
      * A per-account MariaDB gate spans commit and counter cleanup; the row lock
      * coordinates authority/password changes with other account workflows.
      * Rejections leave the password, account and authenticated sessions intact.
@@ -131,6 +132,9 @@ class ProfileService
             // Hash-looking input is still the literal newly chosen password.
             $user->password = Hash::make($newPassword);
             $user->remember_token = Str::random(60);
+            // Requests already past middleware still carry the old version
+            // when they acquire the account row lock to make a protected write.
+            $user->session_version = $user->session_version + 1;
             $user->save();
 
             DB::table('sessions')

@@ -38,10 +38,11 @@ class ProfileController extends Controller
             $request->session()->getId(),
         );
 
-        // AuthenticateSession stores the refreshed hash when the response
-        // returns. Other sessions carrying the old hash fail their next request.
+        // Bind this browser to the version committed by this change. A later
+        // manager reset must still revoke it, even while this response is sent.
         Auth::setUser($user);
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
+        $request->session()->put('auth_session_version', $user->session_version);
 
         return redirect()->route('profile.edit')->with('status', 'הסיסמה עודכנה בהצלחה. התחברויות אחרות הסתיימו.');
     }

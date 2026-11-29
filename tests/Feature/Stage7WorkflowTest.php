@@ -167,6 +167,40 @@ class Stage7WorkflowTest extends TestCase
         $this->assertSame([$otherWorker->fullName(), '0', '', 'אין'], $this->downloadWorkerRow());
     }
 
+    public function test_a_worker_keeps_an_earlier_booking_but_the_old_session_cannot_cancel_it_after_a_password_change(): void
+    {
+        $worker = User::factory()->create(['password' => self::PASSWORD])->fresh();
+        $desks = app(DeskReservationService::class);
+        $desk = Desk::query()->firstOrFail();
+        $booking = $desks->book($worker, $desk->id, '2026-10-25', '09:00', '10:00');
+
+        $currentWorker = app(ProfileService::class)->changePassword($worker, self::PASSWORD, 'New-workflow-pass-94', 'current-device');
+
+        // This cancellation already passed middleware with the earlier login.
+        try {
+            $desks->cancel($worker, $booking);
+            $this->fail('A revoked session must not cancel the existing booking.');
+        } catch (AuthorizationException) {
+            $this->assertNull($booking->fresh()->cancelled_at);
+        }
+
+        $desks->cancel($currentWorker, $booking);
+        $this->assertNotNull($booking->fresh()->cancelled_at);
+    }
+
+    public function test_a_manager_request_admitted_before_a_profile_password_change_cannot_create_an_account_afterward(): void
+    {
+        $manager = User::factory()->manager()->create(['password' => self::PASSWORD])->fresh();
+        app(ProfileService::class)->changePassword($manager, self::PASSWORD, 'New-workflow-pass-94', 'current-device');
+
+        try {
+            app(AccountManagementService::class)->create($manager, $this->accountAttributes('new.worker', 'worker'));
+            $this->fail('A revoked manager session must not create an account.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseMissing('users', ['username' => 'new.worker']);
+        }
+    }
+
     #[DataProvider('mutationsRequiringCurrentLogin')]
     public function test_an_in_flight_request_from_before_reactivation_cannot_write_using_its_old_login(string $operation): void
     {

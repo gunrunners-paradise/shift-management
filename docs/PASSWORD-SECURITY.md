@@ -6,6 +6,8 @@ For the later sign-in fix, see [How a login could undo a password change](#how-a
 
 For sign-in throttling, see [How simultaneous logins share the attempt limits](#how-simultaneous-logins-share-the-attempt-limits).
 
+For actions already in progress on another device, see [What happens to other sessions when you change your own password](#what-happens-to-other-sessions-when-you-change-your-own-password).
+
 ## Behavior
 
 Every newly chosen password is explicitly hashed using Laravel's configured `Hash::make()` before assignment to `User`. Account creation, first-manager setup and profile changes now match the existing signup, CSV import and administrative-reset workflows. Short Argon2-looking passwords within the approved length range are treated as literal text, avoiding automatic-cast configuration exceptions and HTTP 500 responses.
@@ -140,3 +142,26 @@ Suppose four logins have already failed for a username and IP. Two more arrive t
 Blocked requests consume neither allowance and do not extend either window. If both limits apply, the login form reports the longer remaining wait. A request that times out waiting for a database lock receives a temporary busy message before password verification. These controls apply to sign-in. A signed-in user's profile password-change form has its own five-failure, 15-minute allowance.
 
 Deployment uses the existing MariaDB connection and the existing rate-limit cache keys. Keep a shared persistent cache for the PHP workers, such as the default file store on the single-server installation. Counters already active in that store keep their windows across the code update. This fix requires no schema migration.
+
+## What happens to other sessions when you change your own password
+
+Suppose a worker has the desk page open on a laptop and changes their password on a phone. Deleting the laptop's stored session signs it out on its next visit. A booking request that already passed the login check, however, carries the worker's identity in PHP memory. Previously, that request could wait for the worker's database row, acquire it after the password changed, and still write a booking. The same timing affected a manager who changed their own password while an administrative action from another device was waiting.
+
+Each login carries the account's `session_version`. A successful `PUT /profile/password` now advances that number under the account row lock, in the same MariaDB transaction that saves the new password hash, rotates the remember token, and deletes the other session rows. An incorrect current password or an active cooldown leaves the version alone. [ProfileService::changePassword()](../app/Services/ProfileService.php)
+
+The order in which the transactions commit determines the result.
+
+| First transaction to commit | Effect on the laptop's booking |
+|---|---|
+| The booking | The booking stands. The later password change signs the laptop out. |
+| The password change | When the booking acquires the worker's row lock, its saved version is older than the account's version. The service rejects the write. |
+
+After the password transaction commits, the controller replaces the phone's session ID, destroys its old ID and puts the version returned by that transaction into the new session. The phone stays signed in. If a manager resets the worker's password a moment later, that reset advances the version again. The next request from the phone then requires a fresh login, even if the earlier password-change response finished late. The existing account middleware checks the version on each authenticated request, and protected writes check it again under lock. [Profile controller](../app/Http/Controllers/ProfileController.php) · [Account middleware](../app/Http/Middleware/EnsureAccountIsActive.php) · [Desk booking](../app/Services/DeskReservationService.php) · [Manager actions](../app/Services/ManagerTransaction.php)
+
+**Verification.** For each role, the profile tests sign in twice using database-backed sessions. After one browser changes the password, a request with its new cookie opens the profile and a request with the other browser's cookie redirects to login. The workflow tests use the account version captured before the password change to check a worker's pending cancellation and a manager's pending account creation. Independent MariaDB processes also exercise overlapping profile password changes and manager resets. [Browser session tests](../tests/Feature/ProfileTest.php) · [Workflow tests](../tests/Feature/Stage7WorkflowTest.php) · [Profile concurrency tests](../tests/Feature/ProfileConcurrencyTest.php) · [Manager reset concurrency tests](../tests/Feature/ManagerPasswordResetConcurrencyTest.php)
+
+On 2026-11-29 the full suite passed against the dedicated local MariaDB test database (897 tests, 6,492 assertions). Laravel Pint also passed.
+
+**Manual check.** Sign in to a test account in two separate browser profiles. Change its password in the first and open the profile page again. The first browser should stay signed in. Refresh the second browser and confirm that it asks for a fresh login. The automated workflow tests cover the narrower case of an action already waiting to write.
+
+**Deployment.** The project already uses the `users.session_version` column. This change takes effect on the next successful profile password change and requires no production migration or session purge.

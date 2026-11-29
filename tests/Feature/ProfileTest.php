@@ -177,30 +177,45 @@ class ProfileTest extends TestCase
     #[DataProvider('roles')]
     public function test_password_change_hashes_the_new_password_revokes_other_sessions_and_keeps_current_access(string $role): void
     {
-        $user = User::factory()->create(['role' => $role, 'password' => self::CURRENT_PASSWORD]);
+        config(['session.driver' => 'database', 'session.lottery' => [0, 100]]);
+        $this->forgetBrowserState();
+        $user = User::factory()->create(['role' => $role, 'password' => self::CURRENT_PASSWORD, 'session_version' => 4]);
         $otherUser = User::factory()->create();
-        $this->insertSession('other-device-one', $user);
-        $this->insertSession('other-device-two', $user);
-        $this->insertSession('unrelated-session', $otherUser);
-        $this->actingAs($user)->withSession(['_token' => 'token-before-password-change']);
+        $this->post(route('login.store'), ['username' => $user->username, 'password' => self::CURRENT_PASSWORD])
+            ->assertSessionHasNoErrors()->assertSessionHas('auth_session_version', 4);
+        $otherDeviceId = session()->getId();
+        $this->forgetBrowserState();
+        $this->post(route('login.store'), ['username' => $user->username, 'password' => self::CURRENT_PASSWORD])
+            ->assertSessionHasNoErrors()->assertSessionHas('auth_session_version', 4);
         $oldSessionId = session()->getId();
+        $oldToken = session()->token();
+        $this->assertNotSame($otherDeviceId, $oldSessionId);
+        $this->assertDatabaseHas('sessions', ['id' => $otherDeviceId, 'user_id' => $user->id]);
+        $this->insertSession('unrelated-session', $otherUser);
 
-        $this->put(route('profile.password.update'), [
+        $this->withCookie(config('session.cookie'), $oldSessionId)->put(route('profile.password.update'), [
             'current_password' => self::CURRENT_PASSWORD,
             'password' => self::NEW_PASSWORD,
             'password_confirmation' => self::NEW_PASSWORD,
-        ])->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'))->assertSessionHas('auth_session_version', 5);
 
         $user->refresh();
+        $newSessionId = session()->getId();
+        $this->assertSame(5, $user->session_version);
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $user->password));
         $this->assertFalse(Hash::check(self::CURRENT_PASSWORD, $user->password));
-        $this->assertNotSame($oldSessionId, session()->getId());
-        $this->assertNotSame('token-before-password-change', session()->token());
-        $this->assertDatabaseMissing('sessions', ['id' => 'other-device-one']);
-        $this->assertDatabaseMissing('sessions', ['id' => 'other-device-two']);
+        $this->assertNotSame($oldSessionId, $newSessionId);
+        $this->assertNotSame($oldToken, session()->token());
+        $this->assertDatabaseMissing('sessions', ['id' => $oldSessionId]);
+        $this->assertDatabaseMissing('sessions', ['id' => $otherDeviceId]);
         $this->assertDatabaseHas('sessions', ['id' => 'unrelated-session']);
-        $this->get(route('profile.edit'))->assertOk();
+        $this->forgetBrowserState();
+        $this->withCookie(config('session.cookie'), $newSessionId)->get(route('profile.edit'))->assertOk();
         $this->assertAuthenticatedAs($user);
+
+        $this->forgetBrowserState();
+        $this->withCookie(config('session.cookie'), $otherDeviceId)->get(route('profile.edit'))->assertRedirect(route('login'));
+        $this->assertGuest();
     }
 
     public function test_a_session_with_a_stale_password_hash_is_rejected_after_password_change(): void
@@ -213,9 +228,11 @@ class ProfileTest extends TestCase
             'password_confirmation' => self::NEW_PASSWORD,
         ])->assertSessionHasNoErrors();
 
-        $this->withSession(['password_hash_web' => $oldSessionHash]);
+        // Isolate the hash check by supplying the current session version.
+        $this->withSession(['auth_session_version' => $user->fresh()->session_version, 'password_hash_web' => $oldSessionHash]);
+        session()->save();
 
-        $this->get(route('profile.edit'))->assertRedirect(route('login'));
+        $this->withCookie(config('session.cookie'), session()->getId())->get(route('profile.edit'))->assertRedirect(route('login'));
         $this->assertGuest();
     }
 
@@ -271,6 +288,14 @@ class ProfileTest extends TestCase
             'payload' => base64_encode(serialize([])),
             'last_activity' => time(),
         ]);
+    }
+
+    /** Make the next request resolve its user and session from its own cookie. */
+    private function forgetBrowserState(): void
+    {
+        $this->app['auth']->forgetGuards();
+        $this->app['session']->forgetDrivers();
+        $this->app->forgetInstance('session.store');
     }
 
     private function document(string $html): DOMXPath

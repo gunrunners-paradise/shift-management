@@ -45,7 +45,7 @@ class ProfileConcurrencyTest extends TestCase
                     app(ProfileService::class)->changePassword($user, $currentPassword, $firstPassword, 'first-device');
 
                     return 'changed';
-                } catch (ValidationException) {
+                } catch (AuthorizationException) {
                     return 'rejected';
                 }
             },
@@ -54,7 +54,7 @@ class ProfileConcurrencyTest extends TestCase
                     app(ProfileService::class)->changePassword($user, $currentPassword, $secondPassword, 'second-device');
 
                     return 'changed';
-                } catch (ValidationException) {
+                } catch (AuthorizationException) {
                     return 'rejected';
                 }
             },
@@ -209,10 +209,12 @@ class ProfileConcurrencyTest extends TestCase
                 },
                 'guess' => function () use ($user, $cache, $waitForFlag): string {
                     $waitForFlag('password-committed');
+                    // This guess comes from a login authorized after the change.
+                    $currentUser = $user->fresh();
                     $cache->put('guess-starting', true, 10);
 
                     try {
-                        app(ProfileService::class)->changePassword($user, 'Incorrect-password', 'Second-password-75', 'other-device');
+                        app(ProfileService::class)->changePassword($currentUser, 'Incorrect-password', 'Second-password-75', 'other-device');
 
                         return 'unexpected-success';
                     } catch (ValidationException $exception) {

@@ -176,7 +176,7 @@ class ManagerPasswordResetConcurrencyTest extends TestCase
         $this->assertContains($results['profile'], ['changed-before-reset', 'rejected-after-reset']);
         $this->assertTrue(Hash::check(self::RESET_PASSWORD, $worker->fresh()->password));
         $this->assertFalse(Hash::check('Personally-chosen-password-75', $worker->fresh()->password));
-        $this->assertSame(1, $worker->fresh()->session_version);
+        $this->assertSame($results['profile'] === 'changed-before-reset' ? 2 : 1, $worker->fresh()->session_version);
         $this->assertTrue($worker->fresh()->is_active);
     }
 
