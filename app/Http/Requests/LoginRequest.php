@@ -3,11 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Rules\PasswordByteLimit;
+use App\Services\LoginAttemptLimiter;
 use Illuminate\Auth\AuthenticationException;
-use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -37,46 +36,29 @@ class LoginRequest extends FormRequest
      * Authenticate an active account with two short-lived rate limits.
      * Both invalid and disabled accounts receive the same credentials error.
      */
-    public function authenticate(): void
+    public function authenticate(LoginAttemptLimiter $limiter): void
     {
-        $accountKey = 'login:account:'.hash('sha256', $this->username.'|'.$this->ip());
-        $addressKey = 'login:address:'.hash('sha256', (string) $this->ip());
-
-        if (RateLimiter::tooManyAttempts($accountKey, 5) || RateLimiter::tooManyAttempts($addressKey, 20)) {
-            event(new Lockout($this));
-            $seconds = max(RateLimiter::availableIn($accountKey), RateLimiter::availableIn($addressKey));
-
+        if (! $limiter->attempt($this, $this->verifyCredentials(...))) {
             throw ValidationException::withMessages([
-                'username' => "בוצעו יותר מדי ניסיונות התחברות. נסו שוב בעוד {$seconds} שניות.",
+                'username' => 'שם המשתמש או הסיסמה שגויים, או שהחשבון אינו פעיל.',
             ]);
         }
 
-        // The address limit also covers attempts spread across many usernames.
-        RateLimiter::hit($addressKey, 60);
+        // Bind this session to the version that was actually authenticated.
+        $this->session()->put('auth_session_version', $this->user()->session_version);
+    }
 
+    private function verifyCredentials(): bool
+    {
         try {
-            $authenticated = Auth::attempt([
+            return Auth::attempt([
                 'username' => $this->username,
                 'password' => $this->password,
                 'is_active' => true,
             ]);
         } catch (AuthenticationException) {
             // A password change or account revocation overtook the login rehash.
-            $authenticated = false;
+            return false;
         }
-
-        if (! $authenticated) {
-            RateLimiter::hit($accountKey, 60);
-
-            throw ValidationException::withMessages([
-                'username' => 'שם המשתמש או הסיסמה שגויים, או שהחשבון אינו פעיל.',
-            ]);
-        }
-
-        // Keep the version that was actually authenticated. A login finishing
-        // after deactivation/reactivation must not revive an older session.
-        $this->session()->put('auth_session_version', $this->user()->session_version);
-
-        RateLimiter::clear($accountKey);
     }
 }

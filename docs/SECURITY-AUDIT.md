@@ -139,4 +139,14 @@ When a login upgrades a password hash, MariaDB now updates the account only if i
 
 All 889 tests passed on the dedicated MariaDB schema (6,438 assertions in 144.10 seconds). Five new cases cover a profile change, a manager reset, an inactive account, a revoked session version, and a successful hash upgrade. The first two supply an earlier account snapshot to the login guard after the change commits and verify that only the replacement password signs in. Pint passed for the changed PHP files. A fresh process using cached configuration resolved the new provider. [Login regression tests](../tests/Feature/LoginPasswordRehashTest.php)
 
-For manual review, use a disposable worker to sign in, change its password, then sign in from a fresh browser session with the new password and open the profile. The separate login attempt-limit concurrency finding remains open.
+For manual review, use a disposable worker to sign in, change its password, then sign in from a fresh browser session with the new password and open the profile. The separate login attempt-limit finding is covered below.
+
+## Concurrent login attempt limits — 2026-11-29
+
+The login limiter now serializes the budget check and reservation across PHP workers. A username-and-IP lock covers the credential check and its outcome. A shorter IP lock protects the office-wide counter and is released before password verification. Both locks use a bounded wait. The two existing 60-second budgets retain their cache keys. [Worked example and deployment notes](PASSWORD-SECURITY.md#how-simultaneous-logins-share-the-attempt-limits)
+
+The regression tests use disposable shared cache files and independent MariaDB connections. With four failures for one pair or nineteen admitted attempts across an IP, the tests count how many requests enter the credential callback. They also check that two workers behind one IP can verify concurrently, that a success clears only the matching failures, that retries preserve expiry, and that a lock timeout releases the outer lock and allows a later retry. [Limiter tests](../tests/Feature/LoginAttemptLimiterTest.php) · [HTTP login tests](../tests/Feature/AuthenticationTest.php)
+
+The full dedicated MariaDB suite passed **895 tests and 6,462 assertions in 140.00 seconds**. The focused login, limiter and rehash run passed 24 tests and 206 assertions. The three independent-process cases also passed three additional consecutive runs. Two database startup checks stopped before those repeats began. The workspace script subsequently verified the local instance, and it shut down cleanly after testing. Project-wide Pint passed. Laravel built the configuration and route caches in a temporary directory and resolved both login routes.
+
+For manual review on a disposable installation, sign in with a test worker after four incorrect passwords. Success should clear the pair's failures. Then make five incorrect attempts and try the correct password again. The login form should show the Hebrew wait message. Once the window expires, the correct password should work. Use the automated tests for the simultaneous-request cases.

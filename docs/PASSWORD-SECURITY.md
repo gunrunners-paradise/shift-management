@@ -4,6 +4,8 @@ The user authorized both security fixes after reviewing their behavior and imple
 
 For the later sign-in fix, see [How a login could undo a password change](#how-a-login-could-undo-a-password-change).
 
+For sign-in throttling, see [How simultaneous logins share the attempt limits](#how-simultaneous-logins-share-the-attempt-limits).
+
 ## Behavior
 
 Every newly chosen password is explicitly hashed using Laravel's configured `Hash::make()` before assignment to `User`. Account creation, first-manager setup and profile changes now match the existing signup, CSV import and administrative-reset workflows. Short Argon2-looking passwords within the approved length range are treated as literal text, avoiding automatic-cast configuration exceptions and HTTP 500 responses.
@@ -119,3 +121,22 @@ This pattern is called **compare-and-swap**. MariaDB evaluates the conditions as
 ### How the tests establish the result
 
 The regression test saves a copy of the account as a login would have read it, completes a real profile password change or manager reset, then supplies the earlier copy to the login guard. This models the ordering in the table without relying on two requests happening to overlap. The guard verifies the password and the provider performs the conditional update against MariaDB. The test checks that the stale login stays signed out, the replacement hash survives byte for byte, and a fresh sign-in succeeds only with the new password. Three further cases cover an inactive account, a changed session version, and an ordinary successful hash upgrade. [Regression tests](../tests/Feature/LoginPasswordRehashTest.php) · [Recorded verification](SECURITY-AUDIT.md#login-password-rehash--2026-11-29)
+
+## How simultaneous logins share the attempt limits
+
+Suppose four logins have already failed for a username and IP. Two more arrive together. Previously, both could read the count of four and start checking a password before either recorded a failure. Both checks could finish, allowing six password guesses during a five-failure window. The same gap existed when different usernames shared the last available attempt for an office IP.
+
+| Scope | What counts | When the allowance returns |
+|---|---|---|
+| Normalized username and IP together | Five failed credential checks. A successful login clears failures for this pair. | 60 seconds after the first failure, or on a successful login admitted before the limit is reached |
+| IP across all usernames | Twenty admitted attempts, including successes | 60 seconds after the first admitted attempt |
+
+`POST /login` passes through `AuthenticatedSessionController::store()` and `LoginRequest::authenticate()`. The request normalizes the username and validates the form. It gives `LoginAttemptLimiter::attempt()` the credential check to run if there is room. [Controller](../app/Http/Controllers/Auth/AuthenticatedSessionController.php) · [Login request](../app/Http/Requests/LoginRequest.php)
+
+1. The limiter takes a MariaDB named lock for the username and IP pair. Requests for this pair wait until the preceding attempt records its outcome.
+2. While holding that lock, it briefly takes a second lock for the IP. It checks both budgets. If either is exhausted, the request receives the remaining wait in Hebrew. Otherwise, it counts one IP attempt and releases the IP lock. A coworker using another username can now start verification while the first worker's password is still being checked.
+3. The admitted request runs Laravel's normal authentication. Under the username-and-IP lock, a failure increments the failure counter and a success clears it. The limiter releases the lock in a `finally` block. In the four-failure example, the waiting request now sees either the fifth failure or a reset counter. [Limiter implementation](../app/Services/LoginAttemptLimiter.php)
+
+Blocked requests consume neither allowance and do not extend either window. If both limits apply, the login form reports the longer remaining wait. A request that times out waiting for a database lock receives a temporary busy message before password verification. These controls apply to sign-in. A signed-in user's profile password-change form has its own five-failure, 15-minute allowance.
+
+Deployment uses the existing MariaDB connection and the existing rate-limit cache keys. Keep a shared persistent cache for the PHP workers, such as the default file store on the single-server installation. Counters already active in that store keep their windows across the code update. This fix requires no schema migration.
