@@ -131,6 +131,8 @@ Two login concurrency findings remain open. A login-time password rehash can ove
 
 ## Login password rehash — 2026-11-29
 
+For a worked example of the overlapping requests and the conditional database update, see [How a login could undo a password change](PASSWORD-SECURITY.md#how-a-login-could-undo-a-password-change).
+
 When a login upgrades a password hash, MariaDB now updates the account only if it is still active, its session version matches, and its stored hash matches the verified hash byte for byte. If a profile change or manager reset committed first, the update affects zero rows. The login then receives the ordinary Hebrew credentials error before the session guard can sign the user in. If the rehash succeeds, the login session uses the hash written by that update.
 
 `POST /login` runs `AuthenticatedSessionController::store()` and `LoginRequest::authenticate()`. The existing Laravel session guard calls the application's `AccountUserProvider::rehashPasswordIfRequired()` for the conditional write. The provider is registered in `AppServiceProvider` and selected in `config/auth.php`. Deploy the source and rebuild the configuration cache on installations that use it. This fix uses the existing users table. [Deployment procedure](DEPLOYMENT.md#raspberry-pi-and-apache-configuration)

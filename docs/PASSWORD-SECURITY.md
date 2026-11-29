@@ -2,6 +2,8 @@
 
 The user authorized both security fixes after reviewing their behavior and implementation. This is a Stage 7 follow-up delivered for review; it does not approve the office pilot or advance a stage.
 
+For the later sign-in fix, see [How a login could undo a password change](#how-a-login-could-undo-a-password-change).
+
 ## Behavior
 
 Every newly chosen password is explicitly hashed using Laravel's configured `Hash::make()` before assignment to `User`. Account creation, first-manager setup and profile changes now match the existing signup, CSV import and administrative-reset workflows. Short Argon2-looking passwords within the approved length range are treated as literal text, avoiding automatic-cast configuration exceptions and HTTP 500 responses.
@@ -88,3 +90,32 @@ On a disposable review installation using synthetic accounts:
 6. Wait until 15 minutes after the first failure, then change the password successfully. Verify that other sessions require a fresh login and the current browser remains signed in.
 
 Automated test records use the dedicated test schema and isolated cache fixtures. Real-account passwords and real signup switches must not be changed for development verification. Owner browser acceptance, Raspberry Pi deployment and final office-pilot approval remain pending.
+
+## How a login could undo a password change
+
+The `users.password` column stores a bcrypt hash. At sign-in, Laravel checks the password the user typed against that hash. Occasionally the hash needs an upgrade, for example when the configured bcrypt work factor increases. Since Laravel already has the password the user just typed, it can generate a fresh hash using the current settings. The user keeps the same password. Most logins simply verify an up-to-date hash and skip this write.
+
+### How two requests could both succeed
+
+Consider a worker signing in on a phone while changing their password in an existing desktop session. Before the fix, the order below was possible. A manager resetting the worker's password could take the place of the desktop request.
+
+| Order | Phone login | Desktop password change | What the database accepts |
+|---|---|---|---|
+| 1 | Verifies the old password and determines that its hash needs upgrading. | | Old password |
+| 2 | Still holds the account as it was read in step 1. | Saves the new password's hash and reports success. | New password |
+| 3 | Saves a fresh hash of the old password to the same account. | | **Old password again** |
+
+At step 3 the hash was freshly generated, but its input was the password typed on the phone. The login saved it by account ID without checking which hash it was replacing. The worker could see a successful password change and then have their new password rejected. Anyone who still knew the old password could use it again. This is called a *lost update* because a write based on an earlier read overwrites a newer decision.
+
+### How the database protects the password change
+
+Commit `2f69424` introduced `AccountUserProvider::rehashPasswordIfRequired()`. It keeps the hash the login actually verified. When a rehash is needed, it issues one conditional MariaDB update. The row must have the same account ID, still be active, have the same session version, and contain exactly the verified hash. The session version catches a revocation since the login began. The hash comparison uses `BINARY` because each byte matters, including letter case. [Application user provider](../app/Auth/AccountUserProvider.php)
+
+This pattern is called **compare-and-swap**. MariaDB evaluates the conditions as part of the write. Checking in PHP and then issuing an unconditional save would leave time for another password change between those operations.
+
+- **If the password change commits first**, the stored hash has changed. The conditional update affects zero rows. The provider throws an authentication exception before Laravel creates an authenticated session. The phone shows the ordinary Hebrew sign-in error, and the worker can sign in with the new password. [Login request](../app/Http/Requests/LoginRequest.php)
+- **If the login refreshes the hash first**, it binds its session to the hash it just wrote. The later password change then saves the new credential and the existing session checks can reject the earlier login. Binding the session to that specific hash avoids accidentally picking up a later password change's hash by rereading the account. [Login controller](../app/Http/Controllers/Auth/AuthenticatedSessionController.php)
+
+### How the tests establish the result
+
+The regression test saves a copy of the account as a login would have read it, completes a real profile password change or manager reset, then supplies the earlier copy to the login guard. This models the ordering in the table without relying on two requests happening to overlap. The guard verifies the password and the provider performs the conditional update against MariaDB. The test checks that the stale login stays signed out, the replacement hash survives byte for byte, and a fresh sign-in succeeds only with the new password. Three further cases cover an inactive account, a changed session version, and an ordinary successful hash upgrade. [Regression tests](../tests/Feature/LoginPasswordRehashTest.php) · [Recorded verification](SECURITY-AUDIT.md#login-password-rehash--2026-11-29)
