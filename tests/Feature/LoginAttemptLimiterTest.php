@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Services\LoginAttemptLimiter;
 use Closure;
 use Illuminate\Cache\RateLimiter as CacheRateLimiter;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,9 @@ use Tests\TestCase;
 
 class LoginAttemptLimiterTest extends TestCase
 {
+    // The forked PHP workers must see the same committed account IDs.
+    use DatabaseMigrations;
+
     private string $cacheDirectory;
 
     protected function setUp(): void
@@ -43,20 +48,22 @@ class LoginAttemptLimiterTest extends TestCase
     }
 
     #[DataProvider('lastAvailableAttempt')]
-    public function test_only_one_verification_can_claim_the_last_attempt(bool $sameUsername): void
+    public function test_only_one_verification_can_claim_the_last_attempt(bool $sameAccount): void
     {
         $this->requireProcesses();
-        $accountKey = 'login:account:'.hash('sha256', 'worker.one|127.0.0.1');
+        $worker = User::factory()->create(['username' => 'worker.one']);
+        User::factory()->create(['username' => 'worker.two']);
+        $accountKey = $this->accountKey($worker);
         $addressKey = 'login:address:'.hash('sha256', '127.0.0.1');
-        $priorAttempts = $sameUsername ? 4 : 19;
+        $priorAttempts = $sameAccount ? 4 : 19;
         for ($i = 0; $i < $priorAttempts; $i++) {
             RateLimiter::hit($addressKey, 60);
-            if ($sameUsername) {
+            if ($sameAccount) {
                 RateLimiter::hit($accountKey, 60);
             }
         }
 
-        $usernames = ['worker.one', $sameUsername ? 'worker.one' : 'worker.two'];
+        $usernames = ['worker.one', $sameAccount ? 'wórker.one' : 'worker.two'];
         $operations = [];
         foreach ($usernames as $username) {
             $operations[] = function () use ($username): string {
@@ -82,19 +89,21 @@ class LoginAttemptLimiterTest extends TestCase
         sort($results);
         $this->assertSame(['admitted:1', 'throttled:0'], $results);
         $this->assertSame($priorAttempts + 1, RateLimiter::attempts($addressKey));
-        if ($sameUsername) {
+        if ($sameAccount) {
             $this->assertSame(5, RateLimiter::attempts($accountKey));
         }
     }
 
     public static function lastAvailableAttempt(): array
     {
-        return ['fifth failure for one username and IP' => [true], 'twentieth attempt across usernames' => [false]];
+        return ['fifth failure across two spellings of one account' => [true], 'twentieth attempt across accounts' => [false]];
     }
 
     public function test_workers_at_one_address_can_verify_their_credentials_at_the_same_time(): void
     {
         $this->requireProcesses();
+        User::factory()->create(['username' => 'worker.one']);
+        User::factory()->create(['username' => 'worker.two']);
         $operations = [];
         foreach (['worker.one' => 'worker.two', 'worker.two' => 'worker.one'] as $username => $coworker) {
             $operations[$username] = function () use ($username, $coworker): string {
@@ -122,16 +131,31 @@ class LoginAttemptLimiterTest extends TestCase
 
     public function test_success_resets_only_the_matching_failures_and_counts_toward_the_address_limit(): void
     {
+        $first = User::factory()->create(['username' => 'worker.one']);
+        $second = User::factory()->create(['username' => 'worker.two']);
         $this->attempt('worker.one', fn () => false);
         $this->attempt('worker.two', fn () => false);
         $this->attempt('worker.one', fn () => false, '192.0.2.2');
 
-        $this->assertTrue($this->attempt('worker.one', fn () => true));
+        $this->assertTrue($this->attempt('wórker.one', fn () => true));
 
-        $this->assertSame(0, RateLimiter::attempts('login:account:'.hash('sha256', 'worker.one|127.0.0.1')));
-        $this->assertSame(1, RateLimiter::attempts('login:account:'.hash('sha256', 'worker.two|127.0.0.1')));
-        $this->assertSame(1, RateLimiter::attempts('login:account:'.hash('sha256', 'worker.one|192.0.2.2')));
+        $this->assertSame(0, RateLimiter::attempts($this->accountKey($first)));
+        $this->assertSame(1, RateLimiter::attempts($this->accountKey($second)));
+        $this->assertSame(1, RateLimiter::attempts($this->accountKey($first, '192.0.2.2')));
         $this->assertSame(3, RateLimiter::attempts('login:address:'.hash('sha256', '127.0.0.1')));
+    }
+
+    public function test_an_unknown_numeric_username_has_a_separate_budget_from_the_account_with_that_id(): void
+    {
+        $this->freezeSecond();
+        $worker = User::factory()->create(['username' => 'office.worker']);
+        $unknownUsername = (string) $worker->id;
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->attempt($unknownUsername, fn () => false);
+        }
+
+        $this->assertWait($unknownUsername, 60);
+        $this->assertTrue($this->attempt($worker->username, fn (?int $accountId) => $accountId === $worker->id));
     }
 
     public function test_denied_requests_neither_consume_attempts_nor_extend_either_window(): void
@@ -201,6 +225,11 @@ class LoginAttemptLimiterTest extends TestCase
         $request = Request::create('/login', 'POST', ['username' => $username], server: ['REMOTE_ADDR' => $ip]);
 
         return app(LoginAttemptLimiter::class)->attempt($request, $verify);
+    }
+
+    private function accountKey(User $account, string $ip = '127.0.0.1'): string
+    {
+        return 'login:account-id:'.hash('sha256', $account->id.'|'.$ip);
     }
 
     private function requireProcesses(): void

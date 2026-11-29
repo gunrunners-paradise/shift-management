@@ -48,10 +48,13 @@ class LoginRequest extends FormRequest
         $this->session()->put('auth_session_version', $this->user()->session_version);
     }
 
-    private function verifyCredentials(): bool
+    private function verifyCredentials(?int $accountId): bool
     {
         try {
+            // A username can be reused during the limiter wait. An unknown or
+            // deleted ID cannot authenticate a replacement account on its budget.
             return Auth::attempt([
+                'id' => $accountId,
                 'username' => $this->username,
                 'password' => $this->password,
                 'is_active' => true,

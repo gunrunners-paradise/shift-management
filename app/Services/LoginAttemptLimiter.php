@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
@@ -18,12 +19,18 @@ class LoginAttemptLimiter
      * The account/IP lock covers verification and failure bookkeeping so a
      * waiting request sees the preceding failure or successful reset.
      *
-     * @param  Closure(): bool  $verifyCredentials
+     * @param  Closure(?int): bool  $verifyCredentials  Verify the same account after admission.
      */
     public function attempt(Request $request, Closure $verifyCredentials): bool
     {
         $ip = (string) $request->ip();
-        $accountKey = 'login:account:'.hash('sha256', $request->input('username').'|'.$ip);
+        $username = $request->input('username');
+        // Let the indexed username column resolve every spelling MariaDB accepts.
+        // Unknown names keep separate budgets and cannot collide with numeric IDs.
+        $accountId = User::where('username', $username)->value('id');
+        $accountKey = $accountId === null
+            ? 'login:account:'.hash('sha256', $username.'|'.$ip)
+            : 'login:account-id:'.hash('sha256', $accountId.'|'.$ip);
         $addressKey = 'login:address:'.hash('sha256', $ip);
 
         $accountLock = $this->acquireLock($accountKey);
@@ -37,7 +44,7 @@ class LoginAttemptLimiter
                 ]);
             }
 
-            $authenticated = $verifyCredentials();
+            $authenticated = $verifyCredentials($accountId);
             if ($authenticated) {
                 RateLimiter::clear($accountKey);
             } else {

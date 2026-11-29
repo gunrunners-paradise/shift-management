@@ -126,22 +126,23 @@ The regression test saves a copy of the account as a login would have read it, c
 
 ## How simultaneous logins share the attempt limits
 
-Suppose four logins have already failed for a username and IP. Two more arrive together. Previously, both could read the count of four and start checking a password before either recorded a failure. Both checks could finish, allowing six password guesses during a five-failure window. The same gap existed when different usernames shared the last available attempt for an office IP.
+Suppose four logins have already failed for an account from one IP. If two more arrive together, only one may use the remaining attempt. MariaDB's username comparison can accept multiple spellings for the same account. All of those spellings share the same allowance, and users can keep the spelling already saved in their browser.
 
 | Scope | What counts | When the allowance returns |
 |---|---|---|
-| Normalized username and IP together | Five failed credential checks. A successful login clears failures for this pair. | 60 seconds after the first failure, or on a successful login admitted before the limit is reached |
+| Account ID and IP together | Five failed credential checks across all accepted spellings. A successful login clears failures for this pair. | 60 seconds after the first failure, or on a successful login admitted before the limit is reached |
+| Unknown username and IP together | Five failures for that normalized name. Unknown names have separate counters from registered IDs. | 60 seconds after the first failure |
 | IP across all usernames | Twenty admitted attempts, including successes | 60 seconds after the first admitted attempt |
 
 `POST /login` passes through `AuthenticatedSessionController::store()` and `LoginRequest::authenticate()`. The request normalizes the username and validates the form. It gives `LoginAttemptLimiter::attempt()` the credential check to run if there is room. [Controller](../app/Http/Controllers/Auth/AuthenticatedSessionController.php) · [Login request](../app/Http/Requests/LoginRequest.php)
 
-1. The limiter takes a MariaDB named lock for the username and IP pair. Requests for this pair wait until the preceding attempt records its outcome.
+1. The limiter reads the ID using MariaDB's existing unique username index. It takes a named lock for the matched ID and IP, or for the normalized name and IP if no row exists. Requests for the same pair wait until the preceding attempt records its outcome.
 2. While holding that lock, it briefly takes a second lock for the IP. It checks both budgets. If either is exhausted, the request receives the remaining wait in Hebrew. Otherwise, it counts one IP attempt and releases the IP lock. A coworker using another username can now start verification while the first worker's password is still being checked.
-3. The admitted request runs Laravel's normal authentication. Under the username-and-IP lock, a failure increments the failure counter and a success clears it. The limiter releases the lock in a `finally` block. In the four-failure example, the waiting request now sees either the fifth failure or a reset counter. [Limiter implementation](../app/Services/LoginAttemptLimiter.php)
+3. After admission, Laravel looks up the current active account using both the submitted username and the ID the limiter found. This fresh read matters if the password, active status or owner of a username changed during the wait. An attempt that started before an account was created cannot sign in to it. The guard keeps its normal password checking, rehashing and session handling. Under the pair's lock, a failure increments the counter and a success clears it. In the four-failure example, the waiting request sees either the fifth failure or a reset counter. [Limiter implementation](../app/Services/LoginAttemptLimiter.php) · [Login request](../app/Http/Requests/LoginRequest.php)
 
 Blocked requests consume neither allowance and do not extend either window. If both limits apply, the login form reports the longer remaining wait. A request that times out waiting for a database lock receives a temporary busy message before password verification. These controls apply to sign-in. A signed-in user's profile password-change form has its own five-failure, 15-minute allowance.
 
-Deployment uses the existing MariaDB connection and the existing rate-limit cache keys. Keep a shared persistent cache for the PHP workers, such as the default file store on the single-server installation. Counters already active in that store keep their windows across the code update. This fix requires no schema migration.
+**Deployment.** The account-ID lookup adds one indexed read per validated login submission. It uses the existing table, lock order and shared rate-limit cache. At rollout, registered accounts start a fresh per-account counter because their previous counters used the submitted spelling. Any previous window had at most 60 seconds remaining. The office-wide IP counter and unknown-name counters keep their existing keys and expiry. This update requires no migration, password change, session reset or cache flush.
 
 ## What happens to other sessions when you change your own password
 

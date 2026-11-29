@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Auth\Events\Attempting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -87,30 +89,60 @@ class AuthenticationTest extends TestCase
         $this->assertMatchesRegularExpression('/[א-ת]/u', $messages[0]);
     }
 
-    public function test_sixth_attempt_for_one_username_and_ip_is_throttled_until_the_window_expires(): void
+    public function test_equivalent_login_spellings_share_one_account_allowance_and_still_sign_in_after_expiry(): void
     {
-        $worker = User::factory()->create(['password' => self::TEST_PASSWORD]);
+        $worker = User::factory()->create(['username' => 'office.worker', 'password' => self::TEST_PASSWORD]);
+        $this->freezeSecond();
 
-        for ($attempt = 0; $attempt < 5; $attempt++) {
+        foreach (['office.worker', 'OFFICE.WORKER', ' office.worker ', 'officé.worker', 'office.worker'] as $username) {
             $this->post(route('login.store'), [
-                'username' => $worker->username,
+                'username' => $username,
                 'password' => 'incorrect-password',
-            ])->assertSessionHasErrors('username');
+            ])->assertSessionHasErrors(['username' => 'שם המשתמש או הסיסמה שגויים, או שהחשבון אינו פעיל.']);
         }
 
         $this->post(route('login.store'), [
-            'username' => strtoupper($worker->username),
+            'username' => 'officé.worker',
             'password' => self::TEST_PASSWORD,
-        ])->assertSessionHasErrors('username');
+        ])->assertSessionHasErrors(['username' => 'בוצעו יותר מדי ניסיונות התחברות. נסו שוב בעוד 60 שניות.']);
         $this->assertGuest();
 
         $this->travel(61)->seconds();
 
         $this->post(route('login.store'), [
-            'username' => $worker->username,
+            'username' => '  OFFICÉ.WORKER  ',
             'password' => self::TEST_PASSWORD,
         ])->assertRedirect(route('worker.home'));
         $this->assertAuthenticatedAs($worker);
+    }
+
+    #[DataProvider('initialUsernameStates')]
+    public function test_a_queued_attempt_cannot_log_in_to_an_account_created_after_its_allowance_was_selected(bool $wasRegistered): void
+    {
+        $username = 'reused.worker';
+        $original = $wasRegistered ? User::factory()->create(['username' => $username]) : null;
+        $replacement = null;
+        Event::listen(Attempting::class, function () use ($original, $username, &$replacement): void {
+            if ($replacement === null) {
+                // The guard fires this event after admission, immediately before its own lookup.
+                $original?->delete();
+                $replacement = User::factory()->create(['username' => $username, 'password' => self::TEST_PASSWORD]);
+            }
+        });
+
+        $credentials = ['username' => $username, 'password' => self::TEST_PASSWORD];
+        $this->post(route('login.store'), $credentials)->assertSessionHasErrors([
+            'username' => 'שם המשתמש או הסיסמה שגויים, או שהחשבון אינו פעיל.',
+        ]);
+        $this->assertGuest();
+
+        $this->post(route('login.store'), $credentials)->assertSessionHasNoErrors()->assertRedirect(route('worker.home'));
+        $this->assertAuthenticatedAs($replacement);
+    }
+
+    public static function initialUsernameStates(): array
+    {
+        return ['previously unknown username' => [false], 'deleted and reused username' => [true]];
     }
 
     public function test_ip_throttle_also_limits_attempts_spread_across_usernames(): void
