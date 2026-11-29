@@ -57,13 +57,14 @@ return [
     | providers to represent the model / table. These providers may then
     | be assigned to any extra authentication guards you have defined.
     |
-    | Supported: "database", "eloquent"
+    | The application's "account" driver extends the Eloquent provider with
+    | a conditional password-hash update during authentication.
     |
     */
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'account',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

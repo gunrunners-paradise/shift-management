@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Rules\PasswordByteLimit;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -53,11 +54,18 @@ class LoginRequest extends FormRequest
         // The address limit also covers attempts spread across many usernames.
         RateLimiter::hit($addressKey, 60);
 
-        if (! Auth::attempt([
-            'username' => $this->username,
-            'password' => $this->password,
-            'is_active' => true,
-        ])) {
+        try {
+            $authenticated = Auth::attempt([
+                'username' => $this->username,
+                'password' => $this->password,
+                'is_active' => true,
+            ]);
+        } catch (AuthenticationException) {
+            // A password change or account revocation overtook the login rehash.
+            $authenticated = false;
+        }
+
+        if (! $authenticated) {
             RateLimiter::hit($accountKey, 60);
 
             throw ValidationException::withMessages([
